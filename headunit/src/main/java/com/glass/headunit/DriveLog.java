@@ -51,6 +51,11 @@ final class DriveLog {
         if (s.distanceKm < DriveStats.MIN_KM) return;
         all(ctx);
         DriveStats.Drive d = DriveStats.Drive.of(s, start, now);
+        if (d.fuelL > 0) {   // keep the pump price of this week with the drive, so an old week keeps its old cost
+            double[] price = Settings.of(ctx).fuelPrices();
+            d.costBudi = (float) (d.fuelL * price[0]);
+            d.costRon = price[1] > 0 ? (float) (d.fuelL * price[1]) : 0f;
+        }
         boolean replaced = false;
         for (int i = 0; i < cache.size(); i++) if (cache.get(i).start == start) { cache.set(i, d); replaced = true; break; }
         if (!replaced) cache.add(d);

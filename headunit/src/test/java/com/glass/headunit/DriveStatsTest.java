@@ -135,4 +135,43 @@ public class DriveStatsTest {
         e.onSpeed(30f, t + 60_000L + 20 * 60_000L);
         assertTrue(e.tripStartMs() > first);
     }
+
+    @Test
+    public void costKeepsTheSavedPriceAndOlderDrivesUseToday() {
+        DriveStats.Drive d = drive(at(2026, 11, 10, 8), 12f, 77);
+        d.fuelL = 1.0f; d.costBudi = 1.99f; d.costRon = 3.87f;
+        DriveStats.Drive back = DriveStats.Drive.fromJson(d.toJson());
+        assertEquals(1.99f, back.costBudi, 0.001f);
+        assertEquals(3.87f, back.costRon, 0.001f);
+        assertEquals(1.99, DriveStats.cost(back.costBudi, back.fuelL, 2.50), 0.001);   // the price when it was driven
+        assertEquals(2.50, DriveStats.cost(0f, 1.0f, 2.50), 0.001);                    // an old drive: today's price
+        assertEquals(0.0, DriveStats.cost(0f, 0f, 2.50), 0.001);                       // no fuel estimate
+    }
+
+    @Test
+    public void anOldLogLineWithoutCostsStillLoads() {
+        DriveStats.Drive d = drive(at(2026, 11, 10, 8), 5f, 80);
+        org.json.JSONArray a = d.toJson();
+        org.json.JSONArray old = new org.json.JSONArray();
+        try { for (int i = 0; i < 14; i++) old.put(a.get(i)); } catch (Exception e) { throw new AssertionError(e); }
+        DriveStats.Drive back = DriveStats.Drive.fromJson(old);
+        assertEquals(0f, back.costBudi, 0f);
+        assertEquals(5f, back.km, 0.001f);
+    }
+
+    @Test
+    public void aWeekHoldsItsDaysOldestFirstAndKmPerDay() {
+        long mon = DriveStats.startOfWeek(at(2026, 11, 11, 12), KL);   // 2026-12-... Monday of that week
+        List<DriveStats.Drive> all = new ArrayList<>();
+        all.add(drive(DriveStats.addDays(mon, 2, KL) + 3_600_000L, 10f, 70));   // Wednesday
+        all.add(drive(mon + 3_600_000L, 4f, 80));                               // Monday
+        all.add(drive(DriveStats.addDays(mon, 7, KL) + 3_600_000L, 99f, 90));   // next Monday: not this week
+        List<DriveStats.Drive> week = DriveStats.week(all, mon, KL);
+        assertEquals(2, week.size());
+        assertTrue(week.get(0).start < week.get(1).start);
+        float[] km = DriveStats.dailyKm(all, mon, KL);
+        assertEquals(4f, km[0], 0.001f);
+        assertEquals(10f, km[2], 0.001f);
+        assertEquals(0f, km[6], 0.001f);
+    }
 }

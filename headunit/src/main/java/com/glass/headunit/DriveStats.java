@@ -23,6 +23,7 @@ final class DriveStats {
         int score;
         float avgKmh, maxKmh, fuelL;
         float zone, smooth, eff, idle, bonus;   // the parts of the score, 0 to 100
+        float costBudi, costRon;   // RM at the pump price when saved (BUDI95 and unsubsidised); 0 when not known
         int speedAlerts;           // times the speed alert sounded; sent to Home Assistant, not kept in the log
 
         static Drive of(EcoScore.Stats s, long start, long end) {
@@ -39,6 +40,7 @@ final class DriveStats {
             try {
             a.put(start); a.put(end); a.put(r(km)); a.put(sec); a.put(idleSec); a.put(score); a.put(r(avgKmh)); a.put(r(maxKmh));
             a.put(r(fuelL)); a.put(r(zone)); a.put(r(smooth)); a.put(r(eff)); a.put(r(idle)); a.put(r(bonus));
+            a.put(r(costBudi)); a.put(r(costRon));
             } catch (org.json.JSONException ignored) { }   // only for NaN or infinity, which r() never gives
             return a;
         }
@@ -49,6 +51,7 @@ final class DriveStats {
             d.score = a.optInt(5); d.avgKmh = (float) a.optDouble(6, 0); d.maxKmh = (float) a.optDouble(7, 0); d.fuelL = (float) a.optDouble(8, 0);
             d.zone = (float) a.optDouble(9, 0); d.smooth = (float) a.optDouble(10, 0); d.eff = (float) a.optDouble(11, 0);
             d.idle = (float) a.optDouble(12, 0); d.bonus = (float) a.optDouble(13, 0);
+            d.costBudi = (float) a.optDouble(14, 0); d.costRon = (float) a.optDouble(15, 0);   // older logs have neither
             return d;
         }
 
@@ -94,6 +97,31 @@ final class DriveStats {
         s.idle = (float) (idle / w); s.bonus = (float) (bonus / w);
         s.avgKmh = s.sec > 0 ? s.km / (s.sec / 3600f) : 0f;
         return s;
+    }
+
+    /** RM for a drive: the price saved with it, else its litres at today's price (older drives, the one going on). 0 with no fuel estimate. */
+    static double cost(float saved, float litres, double todaysPrice) {
+        if (saved > 0) return saved;
+        return litres > 0 && todaysPrice > 0 ? litres * todaysPrice : 0;
+    }
+
+    /** Drives that began in the week starting at weekStart, oldest first. */
+    static List<Drive> week(List<Drive> all, long weekStart, TimeZone tz) {
+        List<Drive> out = between(all, weekStart, addDays(weekStart, 7, tz));
+        out.sort((a, b) -> Long.compare(a.start, b.start));
+        return out;
+    }
+
+    /** Kilometres driven on each of the 7 days of the week starting at weekStart (Monday first). */
+    static float[] dailyKm(List<Drive> all, long weekStart, TimeZone tz) {
+        float[] km = new float[7];
+        long from = weekStart;
+        for (int i = 0; i < 7; i++) {
+            long to = addDays(from, 1, tz);
+            for (Drive d : between(all, from, to)) km[i] += d.km;
+            from = to;
+        }
+        return km;
     }
 
     // ---- calendar ----
