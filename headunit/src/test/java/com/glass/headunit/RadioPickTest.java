@@ -66,6 +66,20 @@ public class RadioPickTest {
     }
 
     @Test
+    public void logoChoicesNeedAPictureAndAreNotRepeated() {
+        List<RadioPick.Cand> l = Arrays.asList(
+                new RadioPick.Cand("Kool 101", "http://a/1", "https://l/1.png", "AAC", "MY", 128, false, true),
+                new RadioPick.Cand("Kool 101", "http://a/2", "https://L/1.png", "AAC", "MY", 64, false, true),
+                new RadioPick.Cand("Kool 101", "http://a/3", "", "AAC", "MY", 64, false, true),
+                new RadioPick.Cand("Kool 101 Gold", "http://a/4", "https://l/2.png", "AAC", "MY", 64, false, true),
+                new RadioPick.Cand("Hot FM", "http://a/5", "https://l/3.png", "AAC", "MY", 64, false, true));
+        List<RadioPick.Cand> r = RadioPick.logos("Kool 101", l, 12);
+        assertEquals(2, r.size());
+        assertEquals("https://l/1.png", r.get(0).logo);
+        assertEquals(1, RadioPick.logos("Kool 101", l, 1).size());
+    }
+
+    @Test
     public void describesACandidate() {
         assertEquals("MY · 128 kbps · AAC", c("A", "u", "MY", 128, true).describe());
         assertEquals("MY · HLS", new RadioPick.Cand("A", "u", "", "", "MY", 0, true, true).describe());

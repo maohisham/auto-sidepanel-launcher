@@ -94,6 +94,18 @@ final class RadioPick {
         return out;
     }
 
+    /** Logos to choose from for a station name: answers that have a picture and fit the name at least a little, best first, each picture once, at most max. */
+    static List<Cand> logos(String query, List<Cand> cands, int max) {
+        List<Cand> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (Cand c : rank(query, cands, 40)) {
+            if (c.logo.isEmpty() || !seen.add(c.logo.toLowerCase(Locale.ROOT))) continue;
+            out.add(c);
+            if (out.size() >= max) break;
+        }
+        return out;
+    }
+
     /** The answer to use for a name, or null when nothing fits well enough (score 60). */
     static Cand best(String query, List<Cand> cands) {
         List<Cand> r = rank(query, cands, 60);
