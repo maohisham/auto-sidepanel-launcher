@@ -16,6 +16,8 @@ import java.util.List;
 final class Proxy {
 
     static final String VRADIO = "com.ilv.vradio";
+    /** This app's own package: the built-in radio publishes its media session under it. */
+    static final String OWN = "com.glass.headunit";
 
     private static boolean accessLogged;
 
@@ -33,7 +35,7 @@ final class Proxy {
             MediaController stay = null, any = null;
             for (MediaController c : all) {
                 String pkg = c.getPackageName();
-                if (pkg.equals(ctx.getPackageName()) || pkg.equals("com.google.android.projection.gearhead")) continue;
+                if (pkg.equals("com.google.android.projection.gearhead")) continue;   // (this app's own session is the built-in radio)
                 PlaybackState s = c.getPlaybackState();
                 if (s != null && s.getState() == PlaybackState.STATE_PLAYING) return c;
                 if (current != null && c.getSessionToken().equals(current.getSessionToken())) stay = c;
@@ -58,6 +60,7 @@ final class Proxy {
 
     /** The app's name for display, falling back to its package. */
     static String label(Context ctx, String pkg) {
+        if (OWN.equals(pkg)) return "Radio";
         try {
             PackageManager pm = ctx.getPackageManager();
             return String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)));
@@ -88,6 +91,7 @@ final class Proxy {
                 found.put(pkg, String.valueOf(pm.getApplicationLabel(r.serviceInfo.applicationInfo)));
             }
         } catch (Exception ignored) { }
+        if (Settings.of(ctx).builtInRadio()) found.put(OWN, "Radio");
         if (!found.containsKey(VRADIO)) {
             try { found.put(VRADIO, String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(VRADIO, 0)))); }
             catch (PackageManager.NameNotFoundException ignored) { }
@@ -99,6 +103,7 @@ final class Proxy {
 
     /** Asks a player that is not running to start: a media Play button first, its own screen as a last resort. */
     static void wake(Context ctx, String pkg, boolean openScreen) {
+        if (OWN.equals(pkg)) { RadioService.play(ctx, null); return; }   // the built-in radio starts itself
         if (!openScreen) {
             for (int action : new int[]{KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP}) {
                 ctx.sendBroadcast(new Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(pkg)

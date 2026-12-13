@@ -38,4 +38,25 @@ final class RadioChips {
         }
         return out;
     }
+
+    /**
+     * The chips for the built-in radio: the first max stations of the user's own list in their order. A playing station
+     * further down takes the last chip, so the one that plays always shows. Never null.
+     */
+    static List<Pin> fromList(List<RadioStations.Station> list, String playing, String pkg, int max) {
+        List<Pin> out = new ArrayList<>();
+        if (list == null || pkg == null || max <= 0) return out;
+        int playingAt = playing == null ? -1 : RadioStations.indexOf(list, playing);
+        for (int i = 0; i < list.size() && out.size() < max; i++) out.add(pin(list.get(i).name, pkg));
+        if (playingAt >= max) out.set(max - 1, pin(list.get(playingAt).name, pkg));
+        return out;
+    }
+
+    private static Pin pin(String name, String pkg) {
+        Pin p = new Pin();
+        p.pkg = pkg;
+        p.kind = Pin.STATION;
+        p.name = name;
+        return p;
+    }
 }
