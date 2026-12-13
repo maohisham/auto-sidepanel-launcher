@@ -39,6 +39,18 @@ final class RadioBrowser {
         throw last == null ? new IOException("no mirror") : last;
     }
 
+    /** The one station with this directory id (his Home Assistant uses these ids), or null. Throws when no mirror answers. */
+    static RadioPick.Cand byUuid(String uuid) throws IOException {
+        IOException last = null;
+        for (String mirror : MIRRORS) {
+            try {
+                List<RadioPick.Cand> l = parse(get(mirror + "/json/stations/byuuid/" + URLEncoder.encode(uuid, "UTF-8")));
+                return l.isEmpty() ? null : l.get(0);
+            } catch (IOException | org.json.JSONException e) { last = e instanceof IOException ? (IOException) e : new IOException(e); }
+        }
+        throw last == null ? new IOException("no mirror") : last;
+    }
+
     private static String get(String address) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(address).openConnection();
         c.setConnectTimeout(8000);

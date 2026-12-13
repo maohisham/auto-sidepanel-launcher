@@ -175,7 +175,7 @@ final class SettingsPages {
         if (editing == -2) {
             if (list.size() < RadioStations.MAX) body.addView(w.bigButton("Add a station", () -> radioList(body, -1, null)));
             body.addView(w.bigButton("Find a station by name", () -> radioFind(body)));
-            body.addView(w.bigButton("Add suggested Malaysian stations", () -> radioSuggest(body)));
+            body.addView(w.bigButton("Add suggested stations", () -> radioSuggest(body)));
             body.addView(w.bigButton("Paste a list", () -> radioPaste(body)));
         }
     }
@@ -385,15 +385,23 @@ final class SettingsPages {
         new Thread(() -> {
             final java.util.List<RadioPick.Cand> picked = new java.util.ArrayList<>();
             final java.util.List<String> failed = new java.util.ArrayList<>();
+            final java.util.List<String> logos = new java.util.ArrayList<>();   // the logo to save for each: his Home Assistant one when it still loads
             boolean offline = false;
             for (String n : names) {
                 RadioPick.Cand best = null;
                 try {
-                    best = RadioPick.best(n, RadioBrowser.search(n, true));
-                    if (best == null) best = RadioPick.best(n, RadioBrowser.search(n, false));
+                    String id = RadioSuggest.directoryId(n);
+                    if (id != null) { RadioPick.Cand c = RadioBrowser.byUuid(id); if (c != null && c.ok) best = c; }   // the exact station first
+                    for (String q : best != null ? java.util.Collections.<String>emptyList() : RadioSuggest.queries(n)) {
+                        best = RadioPick.best(q, RadioBrowser.search(q, true));
+                        if (best == null) best = RadioPick.best(q, RadioBrowser.search(q, false));
+                        if (best != null) break;
+                    }
                 } catch (Exception e) { offline = true; }
                 picked.add(best);
                 if (best == null) failed.add(n);
+                String seed = RadioLogoSeed.forName(n);
+                logos.add(best == null ? "" : seed != null && RadioLogos.works(a, seed) ? seed : best.logo);
             }
             final boolean off = offline && failed.size() == names.size();
             h.post(() -> {
@@ -417,7 +425,7 @@ final class SettingsPages {
                     for (int i = 0; i < names.size(); i++) {
                         android.widget.CheckBox b = boxes.get(i);
                         if (b == null || !b.isChecked()) continue;
-                        java.util.List<RadioStations.Station> next = RadioStations.save(list, -1, names.get(i), picked.get(i).url, picked.get(i).logo);
+                        java.util.List<RadioStations.Station> next = RadioStations.save(list, -1, names.get(i), picked.get(i).url, logos.get(i));
                         if (next != null) { list = next; added++; }
                     }
                     s.setRadioStations(list);
