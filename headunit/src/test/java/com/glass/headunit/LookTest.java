@@ -43,8 +43,21 @@ public class LookTest {
     }
 
     @Test
+    public void opaqueAndLiquidGlassAreReadableInBothThemes() {
+        for (int look : new int[]{Look.OPAQUE, Look.LIQUID}) {
+            Look.current = look;
+            for (boolean dark : new boolean[]{true, false}) {
+                assertNotEquals(0, Palette.edge(dark));
+                assertTrue(Palette.contrast(Palette.text(dark), Palette.card(dark)) > 7);
+                assertTrue(Palette.contrast(Palette.dim(dark), Palette.card(dark)) > 4.5);
+                assertTrue(Palette.contrast(Palette.text(dark), Palette.raised(dark)) > 7);
+            }
+        }
+    }
+
+    @Test
     public void unknownStyleFallsBackIntoRange() {
         assertEquals(Look.FLAT, Look.clamp(-3));
-        assertEquals(Look.OLED, Look.clamp(9));
+        assertEquals(Look.LIQUID, Look.clamp(9));
     }
 }
