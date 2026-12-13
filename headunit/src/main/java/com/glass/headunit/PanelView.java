@@ -61,6 +61,9 @@ final class PanelView extends LinearLayout {
     private String stationsPkg;   // the radio app the chips were picked for
     private String skyShown = "";
     private TextView radioTitle, radioInfo, radioPlayer;
+    private LinearLayout ownBar;   // the built-in radio's bottom row: picture, station name, song text, controls
+    private CoverView ownCover;
+    private TextView ownTitle, ownInfo;
     private MaxHeightScrollView headerScroll;
     private TextView weatherTemp, weatherPlace, prayerText, title, artist, bigText, header, elapsedText, durationText, idleNote;
     private IconView shuffleBtn, repeatBtn, prevBtn, mainBtn, nextBtn;
@@ -119,7 +122,7 @@ final class PanelView extends LinearLayout {
             stationsPkg = now.pkg;
             stationsFor = playingTitle;   // a station that still has no chip (the row is full) does not pick the row again and again
         }
-        StringBuilder key = new StringBuilder(playingTitle).append('|').append(dark).append('|').append(PanelStyle.accent(dark));
+        StringBuilder key = new StringBuilder(playingTitle).append('|').append(now.playing).append('|').append(dark).append('|').append(PanelStyle.accent(dark));
         for (Pin p : stations) key.append('|').append(p.name);
         if (own) for (RadioStations.Station st : Settings.of(getContext()).radioStations()) key.append('|').append(st.name).append('=').append(st.logo);
         if (!Changed.key(stationsKey, key.toString())) return;
@@ -183,7 +186,22 @@ final class PanelView extends LinearLayout {
             });
             logo.setClipToOutline(true);
             RadioLogos.show(logo, getContext(), st.logo);
-            tile.addView(logo, new LayoutParams(dp(44), dp(44)));
+            android.widget.FrameLayout logoBox = new android.widget.FrameLayout(getContext());
+            logoBox.addView(logo, new android.widget.FrameLayout.LayoutParams(dp(44), dp(44)));
+            if (playing) {
+                View scrim = new View(getContext());
+                android.graphics.drawable.GradientDrawable sg = new android.graphics.drawable.GradientDrawable();
+                sg.setColor(0x99000000);
+                sg.setCornerRadius(dp(8));
+                scrim.setBackground(sg);
+                logoBox.addView(scrim, new android.widget.FrameLayout.LayoutParams(dp(44), dp(44)));
+                EqualizerView eq = new EqualizerView(getContext(), 0xFFFFFFFF);
+                eq.setMoving(now.playing);
+                android.widget.FrameLayout.LayoutParams ep = new android.widget.FrameLayout.LayoutParams(dp(24), dp(24));
+                ep.gravity = Gravity.CENTER;
+                logoBox.addView(eq, ep);
+            }
+            tile.addView(logoBox, new LayoutParams(dp(44), dp(44)));
             TextView name = text(13, true, playing ? Accent.onAccent(PanelStyle.accent(dark)) : PanelStyle.fg(dark));
             name.setText(st.name);
             name.setSingleLine();
@@ -754,6 +772,29 @@ final class PanelView extends LinearLayout {
         radioScroll.setFillViewport(true);
         radioScroll.addView(radioArea, new android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.WRAP_CONTENT));
         addView(radioScroll, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
+        // built-in radio: the stations fill the top, and one row at the bottom holds what plays and the controls
+        ownBar = new LinearLayout(getContext());
+        ownBar.setOrientation(HORIZONTAL);
+        ownBar.setGravity(Gravity.CENTER_VERTICAL);
+        ownBar.setPadding(dp(10), dp(8), dp(10), dp(8));
+        Cards.apply(ownBar, dark);
+        ownBar.setVisibility(GONE);
+        ownCover = new CoverView(getContext(), dark, 48);
+        ownBar.addView(ownCover);
+        LinearLayout ownWords = new LinearLayout(getContext());
+        ownWords.setOrientation(VERTICAL);
+        ownTitle = text(17, true, fg);
+        ownTitle.setSingleLine();
+        ownTitle.setEllipsize(TextUtils.TruncateAt.END);
+        ownInfo = text(13, false, dim);
+        ownInfo.setSingleLine();
+        ownInfo.setEllipsize(TextUtils.TruncateAt.END);
+        ownWords.addView(ownTitle);
+        ownWords.addView(ownInfo);
+        LayoutParams owl = new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
+        owl.leftMargin = dp(10);
+        ownBar.addView(ownWords, owl);
+        addView(ownBar, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
         // nothing playing: the prayer table fills the space
         idleBox = new LinearLayout(getContext());
@@ -1031,6 +1072,16 @@ final class PanelView extends LinearLayout {
             radioInfo.setText(words[1]);
             radioInfo.setVisibility(words[1].isEmpty() ? GONE : VISIBLE);
             radioPlayer.setText(now.playerLabel + " · LIVE");
+            boolean own = Proxy.OWN.equals(now.pkg);
+            radioBox.setVisibility(own ? GONE : VISIBLE);
+            chipRow.setVisibility(own ? GONE : VISIBLE);   // the grid is the radio's own screen: no "Radio ›" button
+            radioArea.setGravity(own ? Gravity.TOP : Gravity.CENTER);
+            ownBar.setVisibility(own ? VISIBLE : GONE);
+            if (own) {
+                ownCover.setCover(now.cover);
+                ownTitle.setText(words[0].isEmpty() ? now.playerLabel : words[0]);
+                ownInfo.setText(words[1].isEmpty() ? "● LIVE" : words[1] + "  ● LIVE");
+            }
             bindStations();
         }
         bindProgress();
@@ -1053,9 +1104,15 @@ final class PanelView extends LinearLayout {
 
     /** Where the buttons live: at the bottom of the player card, or under the station card for radio. */
     private void placeControls(boolean radio) {
-        ViewGroup want = radio ? radioArea : nowBox;
+        boolean own = radio && Proxy.OWN.equals(now.pkg);
+        ViewGroup want = own ? ownBar : radio ? radioArea : nowBox;
         if (mediaRow.getParent() == want) return;
         if (mediaRow.getParent() != null) ((ViewGroup) mediaRow.getParent()).removeView(mediaRow);
+        if (own) {
+            // the buttons share the one row with the station name and song text
+            want.addView(mediaRow, new LayoutParams(dp(240), LayoutParams.WRAP_CONTENT));
+            return;
+        }
         LayoutParams lp = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
         lp.topMargin = dp(radio ? 16 : shortPanel ? 4 : 10);
         want.addView(mediaRow, radio ? want.indexOfChild(radioBox) + 1 : want.getChildCount(), lp);
@@ -1194,6 +1251,7 @@ final class PanelView extends LinearLayout {
         updateStrip();
         boolean radio = !idle && ControlsPolicy.isRadio(now.pkg);
         radioScroll.setVisibility(radio ? VISIBLE : GONE);
+        if (!radio && ownBar != null) ownBar.setVisibility(GONE);
         updatePulse(radio);
         if (radio) {
             scroll.setVisibility(GONE);
