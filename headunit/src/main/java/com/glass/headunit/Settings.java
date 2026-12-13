@@ -153,6 +153,10 @@ final class Settings {
     boolean speedVolume() { return sp.getBoolean("speedVolume", false); }
     void setSpeedVolume(boolean v) { sp.edit().putBoolean("speedVolume", v).apply(); }
 
+    /** The user's radio stations, as saved text (see RadioStations); the default list until it is first changed. */
+    java.util.List<RadioStations.Station> radioStations() { return RadioStations.parse(sp.getString("radioStationList", RadioStations.DEFAULT_TEXT)); }
+    void setRadioStations(java.util.List<RadioStations.Station> list) { sp.edit().putString("radioStationList", RadioStations.serialize(list)).apply(); }
+
     /** The last fetched RON95 prices in RM: {BUDI95, unsubsidised}; RM 1.99 and 0 (unknown) before any fetch worked. */
     double[] fuelPrices() {
         return new double[]{Double.longBitsToDouble(sp.getLong("fuelBudi95", Double.doubleToLongBits(FuelPrice.FALLBACK_BUDI95))),

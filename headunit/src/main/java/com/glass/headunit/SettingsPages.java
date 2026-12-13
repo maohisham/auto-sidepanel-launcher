@@ -85,6 +85,101 @@ final class SettingsPages {
     private void music(LinearLayout box) {
         box.addView(w.switchRow("Swipe to change track", "Left or right on the song", s.swipeTrack(), s::setSwipeTrack));
         box.addView(w.switchRow("Auto-play the last player", "When the unit starts or wakes up", s.autoPlayLast(), s::setAutoPlayLast));
+        final LinearLayout body = fold(box, "radio", "Radio stations", false);
+        radioList(body, -2, null);
+    }
+
+    /** What the radio editor is doing: -2 nothing open, -1 adding a station, 0 and up editing that station. */
+    private void radioList(final LinearLayout body, final int editing, final String note) {
+        body.removeAllViews();
+        final java.util.List<RadioStations.Station> list = s.radioStations();
+        body.addView(w.note("Your own stations, for the built-in radio. The address is the stream link (http or https; .mp3, .aac or .m3u8). "
+                + "Playback comes in the next update."));
+        if (note != null) body.addView(w.note(note));
+        if (list.isEmpty()) body.addView(w.note("No stations yet."));
+        for (int i = 0; i < list.size(); i++) {
+            final int at = i;
+            RadioStations.Station st = list.get(i);
+            LinearLayout row = new LinearLayout(a);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            row.setMinimumHeight(w.dp(64));
+            LinearLayout words = new LinearLayout(a);
+            words.setOrientation(LinearLayout.VERTICAL);
+            words.addView(w.title(st.name));
+            TextView url = w.note(st.url);
+            url.setSingleLine();
+            url.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            words.addView(url);
+            row.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            row.addView(radioButton("▲", "Move " + st.name + " up", at > 0, () -> { s.setRadioStations(RadioStations.move(s.radioStations(), at, -1)); radioList(body, -2, null); }));
+            row.addView(radioButton("▼", "Move " + st.name + " down", at < list.size() - 1, () -> { s.setRadioStations(RadioStations.move(s.radioStations(), at, 1)); radioList(body, -2, null); }));
+            row.addView(radioButton("Edit", "Edit " + st.name, true, () -> radioList(body, at, null)));
+            body.addView(row);
+            if (editing == at) radioEditor(body, at, st.name, st.url, st.logo);
+        }
+        if (editing == -1) radioEditor(body, -1, "", "", "");
+        if (editing == -2) {
+            if (list.size() < RadioStations.MAX) body.addView(w.bigButton("Add a station", () -> radioList(body, -1, null)));
+            body.addView(w.bigButton("Paste a list", () -> radioPaste(body)));
+        }
+    }
+
+    private View radioButton(String label, String description, boolean enabled, Runnable r) {
+        android.widget.Button b = Glass.textButton(a, label, dark, r);
+        b.setTextSize(16f);
+        b.setMinWidth(w.dp(label.length() > 1 ? 76 : 48));
+        b.setMinHeight(w.dp(48));
+        b.setContentDescription(description);
+        b.setEnabled(enabled);
+        b.setAlpha(enabled ? 1f : 0.35f);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.leftMargin = w.dp(6);
+        b.setLayoutParams(lp);
+        return b;
+    }
+
+    private void radioEditor(final LinearLayout body, final int index, String name, String address, String logo) {
+        body.addView(w.title("Name"));
+        final EditText nameField = field(name, "Kool 101", android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        body.addView(nameField);
+        body.addView(w.title("Stream address"));
+        final EditText urlField = field(address, "https://…", android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        body.addView(urlField);
+        body.addView(w.title("Logo address (optional)"));
+        final EditText logoField = field(logo, "https://…/logo.png", android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        body.addView(logoField);
+        body.addView(w.note("A picture link for the station. Left empty, a radio symbol is shown."));
+        final TextView msg = w.note("");
+        body.addView(msg);
+        body.addView(w.bigButton("Save", () -> {
+            java.util.List<RadioStations.Station> next = RadioStations.save(s.radioStations(), index, nameField.getText().toString(), urlField.getText().toString(), logoField.getText().toString());
+            if (next == null) {
+                msg.setText(RadioStations.cleanName(nameField.getText().toString()).isEmpty() ? "Give the station a name."
+                        : RadioStations.cleanUrl(urlField.getText().toString()).isEmpty() ? "The address must start with http:// or https://."
+                        : "That name is already in the list, or the list is full.");
+                return;
+            }
+            s.setRadioStations(next);
+            radioList(body, -2, "Saved.");
+        }));
+        if (index >= 0) body.addView(w.bigButton("Delete this station", () -> { s.setRadioStations(RadioStations.remove(s.radioStations(), index)); radioList(body, -2, "Deleted."); }));
+        body.addView(w.bigButton("Cancel", () -> radioList(body, -2, null)));
+    }
+
+    private void radioPaste(final LinearLayout body) {
+        body.removeAllViews();
+        body.addView(w.note("One station per line: name | address, or name | address | logo. Stations whose name is already in the list are skipped."));
+        final EditText box = field("", "Kool 101 | https://…", android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        box.setSingleLine(false);
+        box.setMinLines(4);
+        body.addView(box);
+        body.addView(w.bigButton("Add these", () -> {
+            int before = s.radioStations().size();
+            java.util.List<RadioStations.Station> next = RadioStations.addAll(s.radioStations(), box.getText().toString());
+            s.setRadioStations(next);
+            radioList(body, -2, (next.size() - before) + " added.");
+        }));
+        body.addView(w.bigButton("Cancel", () -> radioList(body, -2, null)));
     }
 
     // ---- Map and split ----
