@@ -108,4 +108,12 @@ public class RadioStationsTest {
         assertEquals("https://logo.example/b.png", saved.get(1).logo);
         assertEquals("", RadioStations.save(l, 1, "B", "http://a.example/2", "junk").get(1).logo);
     }
+
+    @Test public void withLogoFillsOnlyAnEmptyLogo() {
+        java.util.List<RadioStations.Station> l = java.util.Arrays.asList(new RadioStations.Station("A", "http://a", ""), new RadioStations.Station("B", "http://b", "http://b/l.png"));
+        java.util.List<RadioStations.Station> a = RadioStations.withLogo(l, "A", "http://a/l.png");
+        org.junit.Assert.assertEquals("http://a/l.png", a.get(0).logo);
+        org.junit.Assert.assertSame(l, RadioStations.withLogo(l, "B", "http://x/y.png"));
+        org.junit.Assert.assertSame(l, RadioStations.withLogo(l, "Z", "http://x/y.png"));
+    }
 }

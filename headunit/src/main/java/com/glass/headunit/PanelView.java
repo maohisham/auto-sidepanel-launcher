@@ -105,7 +105,7 @@ final class PanelView extends LinearLayout {
 
     /** The row of stations under the radio picture (pinned first, then recently played): the one playing is filled with the accent. Hidden when none are pinned. */
     private void bindStations() {
-        if (stationRow == null) return;
+        if (stationRow == null || stationGrid == null) return;
         String playingTitle = RadioText.lines(now.station, now.title, now.artist)[0];   // the station's name, not the song text
         boolean own = Proxy.OWN.equals(now.pkg);
         if (own) {
@@ -121,10 +121,14 @@ final class PanelView extends LinearLayout {
         }
         StringBuilder key = new StringBuilder(playingTitle).append('|').append(dark).append('|').append(PanelStyle.accent(dark));
         for (Pin p : stations) key.append('|').append(p.name);
+        if (own) for (RadioStations.Station st : Settings.of(getContext()).radioStations()) key.append('|').append(st.name).append('=').append(st.logo);
         if (!Changed.key(stationsKey, key.toString())) return;
         stationsKey = key.toString();
         stationRow.removeAllViews();
-        stationScroll.setVisibility(stations.isEmpty() ? GONE : VISIBLE);
+        stationGrid.removeAllViews();
+        stationScroll.setVisibility(stations.isEmpty() || own ? GONE : VISIBLE);
+        stationGrid.setVisibility(own ? VISIBLE : GONE);
+        if (own) { bindGrid(playingTitle); return; }
         for (final Pin p : stations) {
             boolean playing = p.name != null && p.name.equalsIgnoreCase(playingTitle);
             TextView chip = text(14, true, playing ? Accent.onAccent(PanelStyle.accent(dark)) : PanelStyle.fg(dark));
@@ -144,6 +148,67 @@ final class PanelView extends LinearLayout {
             chip.setOnClickListener(v -> { if (onPlayPin != null) onPlayPin.accept(p); });
             stationRow.addView(chip, gapped(stationRow.getChildCount() == 0 ? 0 : 8));
         }
+    }
+
+    /** The built-in radio: every station of the list as a tile (logo and name, four to a row), the one playing filled with the accent. One tap tunes it. */
+    private void bindGrid(String playingTitle) {
+        final java.util.List<RadioStations.Station> list = Settings.of(getContext()).radioStations();
+        final int perRow = 4;
+        LinearLayout row = null;
+        for (int i = 0; i < list.size(); i++) {
+            if (i % perRow == 0) {
+                row = new LinearLayout(getContext());
+                stationGrid.addView(row, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+            }
+            final RadioStations.Station st = list.get(i);
+            boolean playing = st.name.equalsIgnoreCase(playingTitle);
+            LinearLayout tile = new LinearLayout(getContext());
+            tile.setOrientation(VERTICAL);
+            tile.setGravity(Gravity.CENTER);
+            tile.setPadding(dp(6), dp(8), dp(6), dp(8));
+            android.graphics.drawable.Drawable bg;
+            if (playing) {
+                android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+                g.setColor(PanelStyle.accent(dark));
+                g.setCornerRadius(dp(14));
+                bg = g;
+            } else {
+                bg = Cards.raised(getContext(), dark);
+            }
+            tile.setBackground(bg);
+            android.widget.ImageView logo = new android.widget.ImageView(getContext());
+            logo.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            logo.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(8)); }
+            });
+            logo.setClipToOutline(true);
+            RadioLogos.show(logo, getContext(), st.logo);
+            tile.addView(logo, new LayoutParams(dp(44), dp(44)));
+            TextView name = text(13, true, playing ? Accent.onAccent(PanelStyle.accent(dark)) : PanelStyle.fg(dark));
+            name.setText(st.name);
+            name.setSingleLine();
+            name.setGravity(Gravity.CENTER);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            LayoutParams nl = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+            nl.topMargin = dp(4);
+            tile.addView(name, nl);
+            tile.setClickable(true);
+            tile.setContentDescription("Play " + st.name);
+            tile.setOnClickListener(v -> {
+                Pin p = new Pin();
+                p.pkg = Proxy.OWN;
+                p.kind = Pin.STATION;
+                p.name = st.name;
+                if (onPlayPin != null) onPlayPin.accept(p);
+            });
+            LayoutParams tl = new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
+            tl.setMargins(dp(3), dp(3), dp(3), dp(3));
+            row.addView(tile, tl);
+        }
+        // the last row keeps its tiles the same width
+        if (row != null) for (int k = row.getChildCount(); k < perRow; k++) row.addView(new View(getContext()), new LayoutParams(0, 0, 1f));
+        // stations without a logo look theirs up by name once; the grid redraws when they arrive
+        RadioLogoFill.run(getContext(), () -> post(() -> { stationsKey = null; if (now != null) bindStations(); }));
     }
 
     /** The live dot pulses only while the radio view shows, and always on the dot that exists now (a rebuild makes a new one). */
@@ -358,6 +423,7 @@ final class PanelView extends LinearLayout {
     private TextView appChip, liveDot;
     private android.widget.HorizontalScrollView stationScroll;
     private LinearLayout stationRow;
+    private LinearLayout stationGrid;
     private java.util.List<Pin> stations;
     private String stationsKey, stationsFor;
     private java.util.function.Consumer<Pin> onPlayPin;
@@ -677,6 +743,10 @@ final class PanelView extends LinearLayout {
         LayoutParams stl = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
         stl.topMargin = dp(12);
         radioArea.addView(stationScroll, stl);
+        stationGrid = new LinearLayout(getContext());
+        stationGrid.setOrientation(VERTICAL);
+        stationGrid.setVisibility(GONE);
+        radioArea.addView(stationGrid, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         stationsKey = null;
         // a short panel scrolls the picture, controls and chips instead of clipping them; a tall one centres them
         radioScroll = new ScrollView(getContext());

@@ -129,4 +129,15 @@ final class RadioStations {
         }
         return out;
     }
+
+    /** The list with the station of that name given this logo, but only while it still has none; same list when nothing changes. */
+    static List<Station> withLogo(List<Station> list, String name, String logo) {
+        int i = indexOf(list, name);
+        String clean = cleanLogo(logo);
+        if (i < 0 || clean.isEmpty() || !list.get(i).logo.isEmpty()) return list;
+        List<Station> out = new ArrayList<>(list);
+        Station o = list.get(i);
+        out.set(i, new Station(o.name, o.url, clean));
+        return out;
+    }
 }
