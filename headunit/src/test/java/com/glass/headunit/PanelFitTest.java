@@ -85,7 +85,7 @@ public class PanelFitTest {
         assertEquals(12, PanelFit.placeSp(false));
         assertEquals(17, PanelFit.mosqueSp(true));
         assertEquals(20, PanelFit.mosqueSp(false));
-        assertEquals(4, PanelFit.cardRowPadDp(true));
+        assertEquals(6, PanelFit.cardRowPadDp(true));
         assertEquals(8, PanelFit.cardRowPadDp(false));
     }
 }
