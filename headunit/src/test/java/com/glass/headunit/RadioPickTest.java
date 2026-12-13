@@ -106,4 +106,14 @@ public class RadioPickTest {
         assertTrue(!l.get(1).ok);
         assertEquals("", l.get(1).logo);
     }
+
+    @Test public void siteIconIsUsedWhenTheDirectoryHasNoPicture() {
+        List<RadioPick.Cand> in = java.util.Arrays.asList(
+                new RadioPick.Cand("Kool 101", "http://k", "", "MP3", "MY", 128, false, true, "https://www.kool101.com/live"));
+        List<RadioPick.Cand> out = RadioPick.logos("Kool 101", in, 5);
+        assertEquals(1, out.size());
+        assertEquals("https://www.google.com/s2/favicons?sz=128&domain=www.kool101.com", out.get(0).logo);
+        assertEquals("", RadioPick.siteIcon("not a url"));
+        assertEquals("", RadioPick.siteIcon(""));
+    }
 }

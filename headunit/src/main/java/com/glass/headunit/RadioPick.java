@@ -15,11 +15,16 @@ final class RadioPick {
 
     /** One station as the directory describes it. */
     static final class Cand {
-        final String name, url, logo, codec, country;
+        final String name, url, logo, codec, country, homepage;
         final int bitrate;
         final boolean hls, ok;
 
         Cand(String name, String url, String logo, String codec, String country, int bitrate, boolean hls, boolean ok) {
+            this(name, url, logo, codec, country, bitrate, hls, ok, "");
+        }
+
+        Cand(String name, String url, String logo, String codec, String country, int bitrate, boolean hls, boolean ok, String homepage) {
+            this.homepage = homepage == null ? "" : homepage;
             this.name = name == null ? "" : name;
             this.url = url == null ? "" : url;
             this.logo = logo == null ? "" : logo;
@@ -98,12 +103,33 @@ final class RadioPick {
     static List<Cand> logos(String query, List<Cand> cands, int max) {
         List<Cand> out = new ArrayList<>();
         Set<String> seen = new HashSet<>();
-        for (Cand c : rank(query, cands, 40)) {
+        List<Cand> ranked = rank(query, cands, 40);
+        for (Cand c : ranked) {
             if (c.logo.isEmpty() || !seen.add(c.logo.toLowerCase(Locale.ROOT))) continue;
             out.add(c);
-            if (out.size() >= max) break;
+            if (out.size() >= max) return out;
+        }
+        // no picture in the directory: use the icon of the station's own website
+        for (Cand c : ranked) {
+            String icon = siteIcon(c.homepage);
+            if (c.logo.isEmpty() && !icon.isEmpty() && seen.add(icon)) {
+                out.add(new Cand(c.name, c.url, icon, c.codec, c.country, c.bitrate, c.hls, c.ok, c.homepage));
+                if (out.size() >= max) break;
+            }
         }
         return out;
+    }
+
+    /** The address of a 128 px icon for a website (from a public icon service), or "" when the address is not a usable web address. */
+    static String siteIcon(String homepage) {
+        if (homepage == null) return "";
+        try {
+            String h = new java.net.URI(homepage.trim()).getHost();
+            if (h == null || h.indexOf('.') < 0) return "";
+            return "https://www.google.com/s2/favicons?sz=128&domain=" + h.toLowerCase(Locale.ROOT);
+        } catch (java.net.URISyntaxException e) {
+            return "";
+        }
     }
 
     /** The answer to use for a name, or null when nothing fits well enough (score 60). */
