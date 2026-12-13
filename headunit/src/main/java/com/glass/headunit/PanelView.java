@@ -634,7 +634,10 @@ final class PanelView extends LinearLayout {
 
         // prayer strip: tap for the full table
         stripBox = new LinearLayout(getContext());
-        stripBox.setPadding(dp(4), dp(shortPanel ? 2 : 4), dp(4), dp(shortPanel ? 2 : 4));
+        // room above and below so a two-line prayer or weather never touches the pill's edge; Liquid glass has rounder corners, so more at the sides
+        int stripSide = Look.liquid() ? 12 : 4, stripVert = shortPanel ? 4 : 6;
+        stripBox.setPadding(dp(stripSide), dp(stripVert), dp(stripSide), dp(stripVert));
+        stripBox.setMinimumHeight(dp(shortPanel ? 48 : 60));
         Cards.apply(stripBox, dark);
         // the weather half: the temperature, then the place (or a rain note) on the same line when it fits, else under it
         weatherTemp = text(PanelFit.weatherTempSp(shortPanel), true, fg);
@@ -648,6 +651,7 @@ final class PanelView extends LinearLayout {
         // two tappable halves: the prayer (left) opens the table, the weather (right) opens the forecast
         weatherBox = tapArea("Open the weather", weatherFlow, () -> { if (onWeather != null) onWeather.run(); });
         weatherBox.setGravity(Gravity.CENTER_VERTICAL);
+        stripBox.setGravity(Gravity.CENTER_VERTICAL);
         // the prayer half: the mosque icon and the prayer, then (while driving) the Find masjid button and when you
         // arrive, all on one line when they fit, else on the next
         LinearLayout prayerLine = new LinearLayout(getContext());

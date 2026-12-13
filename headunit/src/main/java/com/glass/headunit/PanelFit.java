@@ -53,5 +53,5 @@ final class PanelFit {
     static int prayerSp(boolean shortPanel) { return shortPanel ? 15 : 16; }
     static int placeSp(boolean shortPanel) { return shortPanel ? 11 : 12; }
     static int mosqueSp(boolean shortPanel) { return shortPanel ? 17 : 20; }
-    static int cardRowPadDp(boolean shortPanel) { return shortPanel ? 4 : 8; }
+    static int cardRowPadDp(boolean shortPanel) { return shortPanel ? 6 : 8; }
 }
