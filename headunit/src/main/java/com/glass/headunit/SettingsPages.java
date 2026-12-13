@@ -110,14 +110,17 @@ final class SettingsPages {
         for (int i = 0; i < list.size(); i++) {
             final int at = i;
             RadioStations.Station st = list.get(i);
+            // two lines so nothing is cut off on a narrow screen: the logo and name above, the buttons below
             LinearLayout row = new LinearLayout(a);
-            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            row.setMinimumHeight(w.dp(64));
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setPadding(0, w.dp(6), 0, w.dp(10));
+            LinearLayout top = new LinearLayout(a);
+            top.setGravity(android.view.Gravity.CENTER_VERTICAL);
             View logoView = radioLogo(st);
             logoView.setClickable(true);
             logoView.setContentDescription("Change logo of " + st.name);
             logoView.setOnClickListener(v -> radioList(body, at, null));   // opens the editor, where "Change logo: find by name" is
-            row.addView(logoView, new LinearLayout.LayoutParams(w.dp(44), w.dp(44)));
+            top.addView(logoView, new LinearLayout.LayoutParams(w.dp(44), w.dp(44)));
             LinearLayout words = new LinearLayout(a);
             words.setOrientation(LinearLayout.VERTICAL);
             words.addView(w.title(st.name));
@@ -125,11 +128,23 @@ final class SettingsPages {
             url.setSingleLine();
             url.setEllipsize(android.text.TextUtils.TruncateAt.END);
             words.addView(url);
-            row.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            row.addView(radioButton("Play", "Play " + st.name, true, () -> RadioService.play(a, st.name)));
-            row.addView(radioButton("▲", "Move " + st.name + " up", at > 0, () -> { s.setRadioStations(RadioStations.move(s.radioStations(), at, -1)); radioList(body, -2, null); }));
-            row.addView(radioButton("▼", "Move " + st.name + " down", at < list.size() - 1, () -> { s.setRadioStations(RadioStations.move(s.radioStations(), at, 1)); radioList(body, -2, null); }));
-            row.addView(radioButton("Edit", "Edit " + st.name, true, () -> radioList(body, at, null)));
+            top.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            row.addView(top, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            LinearLayout buttons = new LinearLayout(a);
+            buttons.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            View play = radioButton("Play", "Play " + st.name, true, () -> RadioService.play(a, st.name));
+            View up = radioButton("▲", "Move " + st.name + " up", at > 0, () -> { s.setRadioStations(RadioStations.move(s.radioStations(), at, -1)); radioList(body, -2, null); });
+            View down = radioButton("▼", "Move " + st.name + " down", at < list.size() - 1, () -> { s.setRadioStations(RadioStations.move(s.radioStations(), at, 1)); radioList(body, -2, null); });
+            View edit = radioButton("Edit", "Edit " + st.name, true, () -> radioList(body, at, null));
+            // Play and Edit share the width; the two arrows are narrow: all four always fit, so the minimum widths go
+            for (View v : new View[]{play, up, down, edit}) { ((android.widget.Button) v).setMinWidth(0); ((android.widget.Button) v).setMinimumWidth(0); }
+            buttons.addView(play, rowButton(0, 1f, 0));
+            buttons.addView(up, rowButton(w.dp(56), 0f, 6));
+            buttons.addView(down, rowButton(w.dp(56), 0f, 6));
+            buttons.addView(edit, rowButton(0, 1f, 6));
+            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            bl.topMargin = w.dp(4);
+            row.addView(buttons, bl);
             body.addView(row);
             if (editing == at) radioEditor(body, at, st.name, st.url, st.logo);
         }
@@ -157,6 +172,13 @@ final class SettingsPages {
         lp.rightMargin = w.dp(12);
         iv.setLayoutParams(lp);
         return iv;
+    }
+
+    /** Layout of one button in a station row: a fixed width (0 with a weight shares what is left). */
+    private LinearLayout.LayoutParams rowButton(int width, float weight, int leftDp) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT, weight);
+        lp.leftMargin = w.dp(leftDp);
+        return lp;
     }
 
     private View radioButton(String label, String description, boolean enabled, Runnable r) {
