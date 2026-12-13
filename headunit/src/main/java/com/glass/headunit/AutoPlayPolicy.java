@@ -22,4 +22,21 @@ final class AutoPlayPolicy {
      * ran (units that suspend without telling apps leave a gap in the tick). 0 when neither is known.
      */
     static long sleepStart(long screenOffAt, long lastAliveAt) { return screenOffAt > 0 ? screenOffAt : lastAliveAt; }
+
+    /** The delays offered in Setup, in seconds, after the unit starts or wakes. */
+    static final int[] DELAYS_SEC = {5, 10, 30, 60, 120};
+    static final int DEFAULT_DELAY_SEC = 10;
+
+    /** A saved delay snapped to one that Setup offers. */
+    static int cleanDelaySec(int sec) {
+        for (int d : DELAYS_SEC) if (d == sec) return d;
+        return DEFAULT_DELAY_SEC;
+    }
+
+    /** Someone is on a call (the audio mode is not normal) or sound is already coming out of the unit, even from an app with no media session. */
+    static boolean busy(int audioMode, boolean musicActive) { return audioMode != 0 || musicActive; }
+
+    /** How many times a busy unit is checked again, 20 s apart, before auto-play gives up for this start. */
+    static final int MAX_BUSY_RETRIES = 3;
+    static final long BUSY_RETRY_MS = 20_000;
 }

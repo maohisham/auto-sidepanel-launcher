@@ -54,4 +54,20 @@ public class AutoPlayPolicyTest {
         // the tick keeps running while awake, so a normal gap is not a wake
         assertFalse(AutoPlayPolicy.isWake(AutoPlayPolicy.sleepStart(0L, 100_000L), 100_000L + 40_000L));
     }
+
+    @Test
+    public void delayIsSnappedToOneSetupOffers() {
+        assertEquals(10, AutoPlayPolicy.cleanDelaySec(0));
+        assertEquals(30, AutoPlayPolicy.cleanDelaySec(30));
+        assertEquals(120, AutoPlayPolicy.cleanDelaySec(120));
+        assertEquals(10, AutoPlayPolicy.cleanDelaySec(45));
+    }
+
+    @Test
+    public void aCallOrOtherSoundMeansBusy() {
+        assertFalse(AutoPlayPolicy.busy(0, false));
+        assertTrue(AutoPlayPolicy.busy(2, false));   // MODE_IN_CALL
+        assertTrue(AutoPlayPolicy.busy(3, false));   // MODE_IN_COMMUNICATION
+        assertTrue(AutoPlayPolicy.busy(0, true));
+    }
 }

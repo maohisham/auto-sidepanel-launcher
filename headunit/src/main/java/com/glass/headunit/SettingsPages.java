@@ -87,6 +87,14 @@ final class SettingsPages {
     private void music(LinearLayout box) {
         box.addView(w.switchRow("Swipe to change track", "Left or right on the song", s.swipeTrack(), s::setSwipeTrack));
         box.addView(w.switchRow("Auto-play the last player", "When the unit starts or wakes up", s.autoPlayLast(), s::setAutoPlayLast));
+        String[] waits = new String[AutoPlayPolicy.DELAYS_SEC.length];
+        int waitAt = 0;
+        for (int i = 0; i < waits.length; i++) {
+            int d = AutoPlayPolicy.DELAYS_SEC[i];
+            waits[i] = d >= 60 ? d / 60 + " min" : d + " s";
+            if (d == s.autoPlayDelaySec()) waitAt = i;
+        }
+        box.addView(w.segments("Wait before auto-play", waits, waitAt, i -> s.setAutoPlayDelaySec(AutoPlayPolicy.DELAYS_SEC[i])));
         box.addView(w.switchRow("Built-in radio", "Offers \u201cRadio\u201d in the player list, with your stations below", s.builtInRadio(), s::setBuiltInRadio));
         final LinearLayout body = fold(box, "radio", "Radio stations", false);
         radioList(body, -2, null);
