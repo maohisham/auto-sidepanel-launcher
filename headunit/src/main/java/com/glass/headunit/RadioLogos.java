@@ -137,6 +137,13 @@ final class RadioLogos {
         try { return BitmapFactory.decodeFile(f.getPath()); } catch (RuntimeException e) { return null; }
     }
 
+    /** Puts the station's logo in the picture: the radio symbol at once, the logo as soon as it is on the unit. */
+    static void show(final android.widget.ImageView iv, Context ctx, String logo) {
+        Bitmap have = cached(ctx, logo);
+        iv.setImageBitmap(have != null ? have : glyph());
+        if (have == null && logo != null && !logo.isEmpty()) load(ctx, logo, b -> { if (b != null) iv.setImageBitmap(b); });
+    }
+
     /** A small drawn radio symbol, the same for every station without a logo. */
     static synchronized Bitmap glyph() {
         if (glyph != null) return glyph;

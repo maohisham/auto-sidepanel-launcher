@@ -40,6 +40,13 @@ final class PlayerPicker extends LinearLayout {
     private String selectedPkg, selectedLabel = "";
     private boolean moreOpen;
     private boolean searchOpen;   // the search field is showing in place of the lists
+    private boolean radioOpen;    // the built-in radio's grid of stations is showing
+    private LinearLayout radioBar;                 // under the grid: the station, what it plays, LIVE and pause
+    private TextView radioName, radioInfo, radioLive;
+    private final android.os.Handler radioHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private String radioShown = "";                // the station the grid last drew as playing
+    private String radioPending;                   // a tile was just tapped: it shows as playing until the radio says so (or 8 s pass)
+    private long radioPendingAt;
 
     PlayerPicker(Context ctx, MediaFollower followerOrNull, boolean dark, Runnable onClose) {
         super(ctx);
@@ -102,6 +109,34 @@ final class PlayerPicker extends LinearLayout {
         sl.topMargin = Glass.dp(ctx, 10);
         addView(sv, sl);
 
+        radioBar = new LinearLayout(ctx);
+        radioBar.setOrientation(HORIZONTAL);
+        radioBar.setGravity(Gravity.CENTER_VERTICAL);
+        radioBar.setBackground(Cards.card(ctx, dark));
+        int rp = Glass.dp(ctx, 12);
+        radioBar.setPadding(rp, rp, rp, rp);
+        LinearLayout words = new LinearLayout(ctx);
+        words.setOrientation(VERTICAL);
+        radioName = label("", 17, true, PanelStyle.fg(dark));
+        radioName.setSingleLine();
+        radioInfo = label("", 14, false, PanelStyle.dim(dark));
+        radioInfo.setSingleLine();
+        radioInfo.setEllipsize(TextUtils.TruncateAt.END);
+        radioLive = label("", 12, true, PanelStyle.accent(dark));
+        words.addView(radioName);
+        words.addView(radioInfo);
+        words.addView(radioLive);
+        radioBar.addView(words, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+        Button pause = Glass.textButton(ctx, "❚❚", dark, this::radioPauseToggle);
+        pause.setMinWidth(Glass.dp(ctx, 56));
+        pause.setMinHeight(Glass.dp(ctx, 56));
+        pause.setContentDescription("Pause or play the radio");
+        radioBar.addView(pause);
+        radioBar.setVisibility(GONE);
+        LayoutParams rl = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+        rl.topMargin = Glass.dp(ctx, 8);
+        addView(radioBar, rl);
+
         if (follower != null && follower.controller() != null) selectedPkg = follower.controller().getPackageName();
         refreshPlayers();
         showMain();
@@ -109,7 +144,7 @@ final class PlayerPicker extends LinearLayout {
 
     /** Back closes the search field first; false when there is nothing to close (so the caller can close the picker). */
     boolean handleBack() {
-        if (!searchOpen && !pinMenuOpen) return false;
+        if (!searchOpen && !pinMenuOpen && !radioOpen) return false;
         showMain();
         return true;
     }
@@ -118,7 +153,7 @@ final class PlayerPicker extends LinearLayout {
 
     /** Redraws the main view (a playlist may have been shared to the panel meanwhile); search and the tile menu are left alone. */
     void refresh() {
-        if (!searchOpen && !pinMenuOpen) showMain();
+        if (!searchOpen && !pinMenuOpen && !radioOpen) showMain();
     }
 
     // ---- players ----
@@ -177,6 +212,7 @@ final class PlayerPicker extends LinearLayout {
     private void selectPlayer(String pkg, String name) {
         selectedPkg = pkg;
         selectedLabel = name;
+        if (Proxy.OWN.equals(pkg)) { refreshPlayers(); showRadio(); return; }   // the built-in radio: its own grid of stations
         if (ctx.getPackageManager().getLaunchIntentForPackage(pkg) == null) {
             // a player with no screen of its own to open: start it the way tapping its tile always did
             switcher.switchTo(pkg);
@@ -199,12 +235,159 @@ final class PlayerPicker extends LinearLayout {
         onClose.run();
     }
 
+    // ---- The built-in radio ----
+
+    /** The stations as a grid of big tiles: one tap plays, the bar underneath says what is on. Stays open so the next change is one tap too. */
+    private void showRadio() {
+        searchOpen = false;
+        pinMenuOpen = false;
+        radioOpen = true;
+        radioHandler.removeCallbacksAndMessages(null);
+        content.removeAllViews();
+        radioShown = radioPending != null ? radioPending : playingStation();
+        List<RadioStations.Station> list = Settings.of(ctx).radioStations();
+        if (list.isEmpty()) {
+            content.addView(label("No stations yet. Add some in Setup > Music > Radio stations.", 14, false, PanelStyle.dim(dark)), gapParams(8));
+        }
+        LinearLayout row = null;
+        for (int i = 0; i < list.size(); i++) {
+            if (i % 2 == 0) {
+                row = new LinearLayout(ctx);
+                row.setOrientation(HORIZONTAL);
+                content.addView(row, gapParams(i == 0 ? 8 : 10));
+            }
+            row.addView(radioTile(list.get(i), list.get(i).name.equalsIgnoreCase(radioShown)));
+        }
+        if (list.size() % 2 == 1 && row != null) {   // keep the last tile the same size as the others
+            View pad = new View(ctx);
+            LayoutParams pl = new LayoutParams(0, 1, 1f);
+            pl.leftMargin = Glass.dp(ctx, 5);
+            row.addView(pad, pl);
+        }
+        radioBar.setVisibility(VISIBLE);
+        radioTick.run();
+    }
+
+    private View radioTile(final RadioStations.Station st, boolean playing) {
+        LinearLayout t = new LinearLayout(ctx);
+        t.setOrientation(VERTICAL);
+        t.setGravity(Gravity.CENTER);
+        int pad = Glass.dp(ctx, 8);
+        t.setPadding(pad, pad, pad, pad);
+        int accent = PanelStyle.accent(dark);
+        if (playing) {
+            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+            g.setColor(accent);
+            g.setCornerRadius(Glass.dp(ctx, 16));
+            t.setBackground(g);
+        } else {
+            t.setBackground(Cards.card(ctx, dark));
+        }
+        t.setClickable(true);
+        t.setContentDescription("Play " + st.name);
+        t.setOnClickListener(v -> {
+            Pin p = new Pin();
+            p.pkg = Proxy.OWN;
+            p.kind = Pin.STATION;
+            p.name = st.name;
+            switcher.playPin(p);
+            radioPending = st.name;   // the tile fills at once; the bar follows within a second
+            radioPendingAt = android.os.SystemClock.elapsedRealtime();
+            showRadio();
+        });
+        ImageView logo = new ImageView(ctx);
+        logo.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        logo.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), Glass.dp(ctx, 10)); }
+        });
+        logo.setClipToOutline(true);
+        RadioLogos.show(logo, ctx, st.logo);
+        t.addView(logo, new LayoutParams(Glass.dp(ctx, 56), Glass.dp(ctx, 56)));
+        TextView name = label(st.name, 14, true, playing ? Accent.onAccent(accent) : PanelStyle.fg(dark));
+        name.setGravity(Gravity.CENTER);
+        name.setSingleLine();
+        name.setEllipsize(TextUtils.TruncateAt.END);
+        LayoutParams nl = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+        nl.topMargin = Glass.dp(ctx, 6);
+        t.addView(name, nl);
+        LayoutParams lp = new LayoutParams(0, Glass.dp(ctx, 112), 1f);
+        lp.leftMargin = Glass.dp(ctx, 5);
+        lp.rightMargin = Glass.dp(ctx, 5);
+        t.setLayoutParams(lp);
+        return t;
+    }
+
+    /** The radio's own media session, or null while it is not running (or notification access is off). */
+    private android.media.session.MediaController radioController() { return Proxy.find(ctx, Proxy.OWN); }
+
+    private String playingStation() {
+        android.media.session.MediaController c = radioController();
+        if (c == null || c.getMetadata() == null) return "";
+        android.media.session.PlaybackState s = c.getPlaybackState();
+        boolean on = s != null && (s.getState() == android.media.session.PlaybackState.STATE_PLAYING || s.getState() == android.media.session.PlaybackState.STATE_BUFFERING);
+        String a = c.getMetadata().getString(android.media.MediaMetadata.METADATA_KEY_ALBUM);
+        return on && a != null ? a : "";
+    }
+
+    /** Once a second while the grid shows: the bar's station, the stream's own text and LIVE, and the tile that is playing. */
+    private final Runnable radioTick = new Runnable() {
+        @Override public void run() {
+            if (!radioOpen) return;
+            android.media.session.MediaController c = radioController();
+            String station = "", info = "", live = "";
+            if (c != null && c.getMetadata() != null) {
+                android.media.MediaMetadata m = c.getMetadata();
+                String album = m.getString(android.media.MediaMetadata.METADATA_KEY_ALBUM), title = m.getString(android.media.MediaMetadata.METADATA_KEY_TITLE);
+                String artist = m.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST);
+                station = album == null ? "" : album;
+                String[] lines = RadioText.lines(station, title, artist);
+                info = lines[1].replace('\n', ' ');
+                android.media.session.PlaybackState s = c.getPlaybackState();
+                int st = s == null ? 0 : s.getState();
+                if (st == android.media.session.PlaybackState.STATE_PLAYING) live = "● LIVE";
+                else if (st == android.media.session.PlaybackState.STATE_BUFFERING) live = "Connecting…";
+                else if (st == android.media.session.PlaybackState.STATE_ERROR) live = "Can't connect";
+                else live = "Paused";
+            }
+            radioName.setText(station.isEmpty() ? "Radio" : station);
+            radioInfo.setText(info.isEmpty() && station.isEmpty() ? "Tap a station" : info);
+            radioLive.setText(live);
+            String now = playingStation();
+            if (radioPending != null && (now.equalsIgnoreCase(radioPending) || android.os.SystemClock.elapsedRealtime() - radioPendingAt > 8000)) radioPending = null;
+            if (radioPending == null && !now.equalsIgnoreCase(radioShown)) { showRadioTiles(); return; }   // showRadio starts the next tick itself
+            radioHandler.postDelayed(this, 1000);
+        }
+    };
+
+    /** Redraws only the tiles (the playing one changed from outside the grid), keeping the bar and the timer. */
+    private void showRadioTiles() {
+        radioHandler.removeCallbacksAndMessages(null);
+        showRadio();
+    }
+
+    private void radioPauseToggle() {
+        android.media.session.MediaController c = radioController();
+        if (c == null) { RadioService.play(ctx, null); return; }
+        android.media.session.PlaybackState s = c.getPlaybackState();
+        boolean playing = s != null && (s.getState() == android.media.session.PlaybackState.STATE_PLAYING || s.getState() == android.media.session.PlaybackState.STATE_BUFFERING);
+        if (playing) c.getTransportControls().pause(); else c.getTransportControls().play();
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        radioHandler.removeCallbacksAndMessages(null);
+        super.onDetachedFromWindow();
+    }
+
     // ---- Quick picks, Recent and Search ----
 
     /** Quick picks first, then Recent, then a Search button: everything reachable with one tap while driving. */
     private void showMain() {
         searchOpen = false;
         pinMenuOpen = false;
+        radioOpen = false;
+        radioPending = null;
+        radioBar.setVisibility(GONE);
+        radioHandler.removeCallbacksAndMessages(null);
         content.removeAllViews();
         content.addView(label("Quick picks", 15, true, PanelStyle.dim(dark)));
         List<Pin> pins = Pins.all(ctx);
@@ -432,6 +615,11 @@ final class PlayerPicker extends LinearLayout {
     }
 
     private View appIcon(String pkg, int sizeDp) {
+        if (Proxy.OWN.equals(pkg)) {   // the built-in radio has no icon of its own to show: the radio symbol
+            ImageView r = new ImageView(ctx);
+            r.setImageBitmap(RadioLogos.glyph());
+            return r;
+        }
         ImageView iv = new ImageView(ctx);
         Drawable d = null;
         try { d = ctx.getPackageManager().getApplicationIcon(pkg); } catch (Exception ignored) { }
