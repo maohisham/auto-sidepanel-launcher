@@ -130,6 +130,7 @@ final class PanelView extends LinearLayout {
         }
         StringBuilder key = new StringBuilder(playingTitle).append('|').append(now.playing).append('|').append(arranging).append(arrangePick).append(getResources().getConfiguration().screenWidthDp).append('|').append(dark).append('|').append(PanelStyle.accent(dark));
         for (Pin p : stations) key.append('|').append(p.name);
+        if (own) { Settings cs = Settings.of(getContext()); key.append("|g").append(cs.radioTileSize()).append(cs.radioShowNames()).append(cs.radioHeroCard()).append(cs.radioPanelHidden()); }
         if (own) for (RadioStations.Station st : Settings.of(getContext()).radioStations()) key.append('|').append(st.name).append('=').append(st.logo);
         if (!Changed.key(stationsKey, key.toString())) return;
         stationsKey = key.toString();
@@ -167,7 +168,9 @@ final class PanelView extends LinearLayout {
         final java.util.List<RadioStations.Station> list = Settings.of(getContext()).radioStations();
         final int widthDp = getResources().getConfiguration().screenWidthDp;
         final int playingAt = RadioStations.indexOf(list, playingTitle);
-        final boolean hero = !arranging && !RadioGridFit.dense(widthDp) && playingAt >= 0;
+        final Settings cfg = Settings.of(getContext());
+        final java.util.Set<String> hidden = cfg.radioPanelHidden();
+        final boolean hero = !arranging && cfg.radioHeroCard() && !RadioGridFit.dense(widthDp) && playingAt >= 0;
         final int accent = PanelStyle.accent(dark);
         heroBox.setVisibility(hero ? VISIBLE : GONE);
         if (hero) {
@@ -184,8 +187,8 @@ final class PanelView extends LinearLayout {
             hg.setStroke(dp(2), accent);
             heroBox.setBackground(hg);
         }
-        final boolean dense = RadioGridFit.dense(widthDp);
-        final int perRow = RadioGridFit.columns(widthDp, hero);
+        final RadioGridLook look = RadioGridLook.resolve(cfg.radioTileSize(), widthDp, hero, cfg.radioShowNames());
+        final int perRow = look.columns;
         if (arranging) {
             // a short line and one button: it can never stay on screen, it ends by itself after a while
             LinearLayout head = new LinearLayout(getContext());
@@ -193,6 +196,15 @@ final class PanelView extends LinearLayout {
             TextView hint = text(15, false, PanelStyle.dim(dark));
             hint.setText(arrangePick < 0 ? "Tap the station to move" : "Now tap where it goes");
             head.addView(hint, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+            head.addView(sizeChip("\u2212", "Smaller tiles", -1, accent));
+            TextView sz = text(13, false, PanelStyle.dim(dark));
+            sz.setText(RadioGridLook.label(cfg.radioTileSize()));
+            sz.setGravity(Gravity.CENTER);
+            sz.setMinWidth(dp(56));
+            head.addView(sz);
+            head.addView(sizeChip("+", "Bigger tiles", 1, accent));
+            View gap = new View(getContext());
+            head.addView(gap, new LayoutParams(dp(10), 1));
             TextView done = text(15, true, Accent.onAccent(accent));
             done.setText("Done");
             done.setPadding(dp(22), dp(10), dp(22), dp(10));
@@ -212,12 +224,13 @@ final class PanelView extends LinearLayout {
         int shown = 0;
         for (int i = 0; i < list.size(); i++) {
             if (hero && i == playingAt) continue;   // it is on the card
+            if (i != playingAt && RadioGridLook.isHidden(hidden, list.get(i).name)) continue;   // kept off this screen in Setup
             if (shown % perRow == 0) {
                 row = new LinearLayout(getContext());
                 stationGrid.addView(row, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
             }
             shown++;
-            row.addView(stationTile(list.get(i), i, i == playingAt, accent, dense), tileParams(dense));
+            row.addView(stationTile(list.get(i), i, i == playingAt, accent, look), tileParams(look));
         }
         // the last row keeps its tiles the same width
         if (row != null) for (int k = row.getChildCount(); k < perRow; k++) row.addView(new View(getContext()), new LayoutParams(0, 0, 1f));
@@ -225,20 +238,41 @@ final class PanelView extends LinearLayout {
         RadioLogoFill.run(getContext(), () -> post(() -> { stationsKey = null; if (now != null) bindStations(); }));
     }
 
-    private LayoutParams tileParams(boolean dense) {
+    /** A round "-" or "+" button in the arrange header: one step smaller or bigger tiles, shown at once. */
+    private View sizeChip(String label, String description, final int delta, int accent) {
+        TextView c = text(20, true, PanelStyle.fg(dark));
+        c.setText(label);
+        c.setGravity(Gravity.CENTER);
+        c.setBackground(Cards.raised(getContext(), dark));
+        c.setClickable(true);
+        c.setContentDescription(description);
+        c.setOnClickListener(v -> {
+            removeCallbacks(arrangeTimeout);
+            postDelayed(arrangeTimeout, 30000);
+            Settings cs = Settings.of(getContext());
+            cs.setRadioTileSize(RadioGridLook.step(cs.radioTileSize(), delta));
+            stationsKey = null;
+            if (now != null) bindStations();
+        });
+        c.setLayoutParams(new LayoutParams(dp(44), dp(40)));
+        return c;
+    }
+
+    private LayoutParams tileParams(RadioGridLook look) {
         LayoutParams tl = new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
-        int m = dense ? 3 : 4;
+        int m = look.marginDp;
         tl.setMargins(dp(m), dp(m), dp(m), dp(m));
         return tl;
     }
 
     /** One station tile: the picture on top, the name under it. The playing one has an accent ring and an equalizer over its picture. */
-    private View stationTile(final RadioStations.Station st, final int at, boolean playing, int accent, boolean dense) {
-        final int pic = dense ? 40 : 56;   // the picture's side in dp
+    private View stationTile(final RadioStations.Station st, final int at, boolean playing, int accent, RadioGridLook look) {
+        final int pic = look.pictureDp;   // the picture's side in dp
+        final boolean dense = look.pictureDp < 56;
         LinearLayout tile = new LinearLayout(getContext());
         tile.setOrientation(VERTICAL);
         tile.setGravity(Gravity.CENTER);
-        tile.setMinimumHeight(dp(dense ? 74 : 116));
+        tile.setMinimumHeight(dp(look.minHeightDp));
         tile.setPadding(dp(dense ? 4 : 8), dp(dense ? 6 : 10), dp(dense ? 4 : 8), dp(dense ? 6 : 10));
         android.graphics.drawable.Drawable bg;
         if (playing || (arranging && arrangePick == at)) {
@@ -269,14 +303,14 @@ final class PanelView extends LinearLayout {
             logoBox.addView(eq, ep);
         }
         tile.addView(logoBox, new LayoutParams(dp(pic), dp(pic)));
-        TextView name = text(dense ? 12 : 15, true, PanelStyle.fg(dark));
+        TextView name = text(look.nameSp, true, PanelStyle.fg(dark));
         name.setText(st.name);
         name.setSingleLine();
         name.setGravity(Gravity.CENTER);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LayoutParams nl = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
         nl.topMargin = dp(dense ? 4 : 8);
-        tile.addView(name, nl);
+        if (look.names) tile.addView(name, nl);
         tile.setClickable(true);
         tile.setContentDescription("Play " + st.name);
         tile.setOnClickListener(v -> {

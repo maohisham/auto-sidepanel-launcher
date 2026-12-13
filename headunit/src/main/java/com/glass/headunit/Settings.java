@@ -170,6 +170,16 @@ final class Settings {
     }
     void setRadioStations(java.util.List<RadioStations.Station> list) { sp.edit().putString("radioStationList", RadioStations.serialize(list)).apply(); }
 
+    /** The radio grid on the Music tab: tile size ("auto", "small", "medium", "large"), names on tiles, the playing-station card, stations kept off it. */
+    String radioTileSize() { return RadioGridLook.clean(sp.getString("radioTileSize", "auto")); }
+    void setRadioTileSize(String v) { sp.edit().putString("radioTileSize", RadioGridLook.clean(v)).apply(); }
+    boolean radioShowNames() { return sp.getBoolean("radioShowNames", true); }
+    void setRadioShowNames(boolean v) { sp.edit().putBoolean("radioShowNames", v).apply(); }
+    boolean radioHeroCard() { return sp.getBoolean("radioHeroCard", true); }
+    void setRadioHeroCard(boolean v) { sp.edit().putBoolean("radioHeroCard", v).apply(); }
+    java.util.Set<String> radioPanelHidden() { return RadioGridLook.parseHidden(sp.getString("radioPanelHidden", "")); }
+    void setRadioPanelHidden(java.util.Set<String> v) { sp.edit().putString("radioPanelHidden", RadioGridLook.joinHidden(v)).apply(); }
+
     /** The built-in radio is offered as a player ("Radio") in the player list. Off by default. */
     boolean builtInRadio() { return sp.getBoolean("builtInRadio", false); }
     void setBuiltInRadio(boolean v) { sp.edit().putBoolean("builtInRadio", v).apply(); }

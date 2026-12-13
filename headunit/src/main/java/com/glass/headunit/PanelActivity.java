@@ -342,6 +342,11 @@ public class PanelActivity extends Activity {
     private android.view.View pinChoice;   // the "Pin to Quick picks" choice, while it is open
 
     /** A playlist shared to the panel while the picker is open shows up at once (in split screen the panel never pauses). */
+    /** The radio grid choices in Setup (size, names, card, hidden stations, the list itself) show on the Music tab at once. */
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener gridPrefsChanged = (prefs, key) -> {
+        if ("radioTileSize".equals(key) || "radioShowNames".equals(key) || "radioHeroCard".equals(key)
+                || "radioPanelHidden".equals(key) || "radioStationList".equals(key)) panel.refreshStations();
+    };
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener pinsChanged =
             (prefs, key) -> { if (picker != null) picker.refresh(); panel.refreshStations(); };
 
@@ -608,6 +613,7 @@ public class PanelActivity extends Activity {
         if (!demo) relaunchMap = () -> handler.post(() -> { Spike.log("swap: opening the map beside the panel again"); panel.openMaps(false); });
         ReturnButton.hide(this);   // the panel is back in front: the floating way back is no longer needed
         getSharedPreferences("pins", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(pinsChanged);
+        getSharedPreferences("settings", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(gridPrefsChanged);
         panel.refreshApps();       // a map app may have been installed or chosen while the panel was away
         applyStyle(getResources().getConfiguration());
         handler.post(tick);
@@ -703,6 +709,7 @@ public class PanelActivity extends Activity {
         handler.removeCallbacks(tick);
         handler.removeCallbacks(demoStep);
         getSharedPreferences("pins", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(pinsChanged);
+        getSharedPreferences("settings", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(gridPrefsChanged);
         if (summaryPending) {   // went away before the card showed: keep it for the next time the panel is in front
             handler.removeCallbacks(showSummary);
             summaryPending = false;
