@@ -739,7 +739,7 @@ final class SettingsPages {
         final UpdateCheck.Release r = u.available();
         String installed = UpdateCheck.clean(u.installedVersion());
         LinearLayout f = fold(box, "updates", r != null ? "Update available: " + r.version : "App updates (" + installed + ")", r != null);
-        f.addView(w.note("Installed: " + installed + ". Updates come from the project's GitHub Releases page; Android's installer asks before anything changes."));
+        f.addView(w.note("Running version: " + installed + ". Updates come from the project's GitHub Releases page; Android's installer asks before anything changes."));
         u.seen(r);   // this page shows the update, so its notice is no longer needed
         if (r != null) {
             boolean ready = u.ready(r);

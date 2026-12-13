@@ -139,7 +139,7 @@ final class Updater {
             boolean ok = err == null;
             if (ok) sp.edit().putString("readyVersion", r.version).apply();
             else { apk().delete(); sp.edit().remove("readyVersion").apply(); }
-            status = ok ? "Downloaded " + r.version + ". Tap Install." : err;
+            status = ok ? "Downloaded " + r.version + ", not installed yet. Tap Install on Android's next screen. If it closes, tap Install here again." : err;
             Spike.log("update: download of " + r.version + (ok ? " ready" : " failed: " + err));
             downloading = false;
             main.post(() -> done.accept(ok));
@@ -164,6 +164,7 @@ final class Updater {
         Intent i = new Intent(Intent.ACTION_VIEW)
                 .setDataAndType(uri, "application/vnd.android.package-archive")
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        status = "Downloaded " + sp.getString("version", "") + ", not installed yet. Tap Install on Android's screen. If it closes, tap Install here again.";
         sp.edit().putBoolean("installing", true).apply();   // the panel opens again by itself after this install
         Spike.log("update: opening the installer");
         if (!Intents.safeStart(a, i, "the package installer")) sp.edit().putBoolean("installing", false).apply();
