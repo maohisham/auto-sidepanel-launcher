@@ -123,6 +123,14 @@ final class RadioStations {
         return out;
     }
 
+    /** Takes the station at from out and puts it where to is (the others shift); the list as it was when either place is outside it. */
+    static List<Station> moveTo(List<Station> list, int from, int to) {
+        List<Station> out = new ArrayList<>(list);
+        if (from < 0 || from >= out.size() || to < 0 || to >= out.size() || from == to) return out;
+        out.add(to, out.remove(from));
+        return out;
+    }
+
     /** Adds the stations of a pasted list to the end of this one; names already there are skipped. */
     static List<Station> addAll(List<Station> list, String pasted) {
         List<Station> out = new ArrayList<>(list);

@@ -130,4 +130,19 @@ public class RadioStationsTest {
         org.junit.Assert.assertSame(a, RadioStations.withZayan(a));
         org.junit.Assert.assertTrue(RadioStations.parse(RadioStations.DEFAULT_TEXT).size() == 3);
     }
+
+    @Test public void moveToPutsAStationWhereTheOtherWas() {
+        List<RadioStations.Station> l = new java.util.ArrayList<>();
+        for (String n : new String[]{"A", "B", "C", "D"}) l.add(new RadioStations.Station(n, "http://" + n));
+        assertEquals("[B, C, D, A]", names(RadioStations.moveTo(l, 0, 3)));
+        assertEquals("[D, A, B, C]", names(RadioStations.moveTo(l, 3, 0)));
+        assertEquals("[A, B, C, D]", names(RadioStations.moveTo(l, 1, 1)));
+        assertEquals("[A, B, C, D]", names(RadioStations.moveTo(l, 1, 9)));
+    }
+
+    private static String names(List<RadioStations.Station> l) {
+        List<String> n = new java.util.ArrayList<>();
+        for (RadioStations.Station s : l) n.add(s.name);
+        return n.toString();
+    }
 }
