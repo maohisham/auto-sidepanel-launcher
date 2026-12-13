@@ -21,6 +21,9 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Android 13+: one notification when a new version is out (asked for in Settings → Setup → App updates) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Setup > Bluetooth scan: lists nearby BLE devices while that page is open (Android 12+ "Nearby devices") -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
 
     <!-- Lets the panel see the real players and their media browser services. -->
     <queries>
@@ -129,6 +132,11 @@
             android:name=".LogActivity"
             android:exported="true"
             android:label="Auto Panel Launcher log" />
+
+        <activity
+            android:name=".BleScanActivity"
+            android:exported="false"
+            android:label="Bluetooth scan" />
 
         <activity
             android:name=".SplitProbeActivity"
