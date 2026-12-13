@@ -69,6 +69,8 @@ public class RadioService extends Service {
     private int attempt;
     private long bufferingSince;
     private static String str(CharSequence c) { return c == null ? "" : c.toString().trim(); }
+    private String lastRaw = "";
+    private boolean entryText;   // the song text comes from the stream's entries, not the merged metadata
     private String songTitle = "", songArtist = "";   // the stream's own text (ICY or ID3), when it has some
     private android.graphics.Bitmap art;               // the station's logo, or the radio symbol
 
@@ -109,7 +111,26 @@ public class RadioService extends Service {
                 Spike.log("radio: stream error " + e.getErrorCodeName());
                 scheduleRetry();
             }
+            @Override public void onMetadata(androidx.media3.common.Metadata md) {
+                // the stream's own entries (ID3 frames of HLS, ICY of a plain stream), read first: the merged MediaMetadata
+                // keeps only one field of them and falls back to the station's name for the rest
+                java.util.List<String> entries = new java.util.ArrayList<>();
+                for (int i = 0; i < md.length(); i++) entries.add(String.valueOf(md.get(i)));
+                String raw = entries.toString();
+                if (!raw.equals(lastRaw)) { lastRaw = raw; Spike.log("radio: stream metadata " + (raw.length() > 300 ? raw.substring(0, 300) : raw)); }
+                String[] at = StreamMeta.parse(entries, stationName());
+                String a = at[0], t = at[1];
+                if (a.isEmpty() && t.isEmpty()) return;
+                entryText = true;
+                if (t.isEmpty()) { t = a; a = ""; }
+                if (!t.equals(songTitle) || !a.equals(songArtist)) {
+                    songTitle = t; songArtist = a;
+                    Spike.log("radio: song text (stream entries) artist=\"" + a + "\" title=\"" + t + "\"");
+                    if (!failing) publishMeta("");
+                }
+            }
             @Override public void onMediaMetadataChanged(androidx.media3.common.MediaMetadata m) {
+                if (entryText) return;   // the stream's entries were read directly
                 // ICY sends "Artist - Title" in one field, ID3 and HLS send them apart; subtitle and description are the last resort
                 String[] at = StreamText.fromFields(stationName(), str(m.artist), str(m.title), str(m.subtitle), str(m.description));
                 String a = at[0], t = at[1];
@@ -196,6 +217,8 @@ public class RadioService extends Service {
         bufferingSince = 0;
         songTitle = "";
         songArtist = "";
+        entryText = false;
+        lastRaw = "";
         showLogo(st);
         setStatus("Connecting to " + st.name + "…");
         Spike.log("radio: tuning " + st.name);
