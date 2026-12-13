@@ -45,7 +45,7 @@ final class DriveScreen extends LinearLayout {
         this.mode = mode;
         this.drives = drives;
         setOrientation(VERTICAL);
-        setBackground(new android.graphics.drawable.ColorDrawable(Palette.bg(dark)));
+        setBackground(Cards.backdrop(dark));
         setClickable(true); // swallow touches so the panel below is not pressed through it
         int pad = Glass.dp(ctx, mode == PanelMode.COMPACT ? 14 : 20);
         setPadding(pad, pad, pad, pad);

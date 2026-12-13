@@ -45,7 +45,7 @@ final class PhotoChooser {
 
         LinearLayout root = new LinearLayout(a);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Palette.bg(dark));
+        root.setBackground(Cards.backdrop(dark));
         int pad = Glass.dp(a, 16);
         root.setPadding(pad, pad, pad, pad);
 

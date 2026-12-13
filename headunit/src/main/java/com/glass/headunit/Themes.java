@@ -15,6 +15,7 @@ final class Themes {
 
     static boolean dark(Context c, boolean night) {
         Settings s = Settings.of(c);
+        Look.current = s.style();   // every screen asks here before it draws, so the style is current for all of them
         int[] sun = s.sunTimes();
         java.util.Calendar now = java.util.Calendar.getInstance();
         int nowMin = now.get(java.util.Calendar.HOUR_OF_DAY) * 60 + now.get(java.util.Calendar.MINUTE);

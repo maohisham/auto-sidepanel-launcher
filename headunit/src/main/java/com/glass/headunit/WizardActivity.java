@@ -61,7 +61,7 @@ public class WizardActivity extends Activity {
         int pad = Glass.dp(this, 20);
         page.setPadding(pad, pad, pad, pad);
         ScrollView sv = new ScrollView(this);
-        sv.setBackgroundColor(Palette.bg(dark));
+        sv.setBackground(Cards.backdrop(dark));
         sv.setFillViewport(true);
         sv.addView(page, new ViewGroup.LayoutParams(-1, -2));
         setContentView(sv);

@@ -5,26 +5,53 @@ final class Palette {
 
     private Palette() { }
 
-    /** The panel's background. */
-    static int bg(boolean dark) { return dark ? 0xFF131314 : 0xFFF1F3F4; }
+    /** The panel's background (for Matte glass, its flat mid colour; the screens draw {@link Cards#backdrop} instead). */
+    static int bg(boolean dark) {
+        if (Look.oled(dark)) return 0xFF000000;
+        if (Look.matte()) return dark ? 0xFF161A20 : 0xFFE6EBF1;
+        return dark ? 0xFF131314 : 0xFFF1F3F4;
+    }
 
     /** A card on the background. */
-    static int card(boolean dark) { return dark ? 0xFF1F2023 : 0xFFFFFFFF; }
+    static int card(boolean dark) {
+        if (Look.oled(dark)) return 0xFF0A0A0A;
+        if (Look.matte()) return dark ? 0xFF232A33 : 0xFFF7F9FB;
+        return dark ? 0xFF1F2023 : 0xFFFFFFFF;
+    }
 
     /** A button or chip sitting on a card. */
-    static int raised(boolean dark) { return dark ? 0xFF2C2D30 : 0xFFE8EAED; }
+    static int raised(boolean dark) {
+        if (Look.oled(dark)) return 0xFF161616;
+        if (Look.matte()) return dark ? 0xFF2D3640 : 0xFFFFFFFF;
+        return dark ? 0xFF2C2D30 : 0xFFE8EAED;
+    }
 
     /** The empty part of a bar or a switch. */
-    static int track(boolean dark) { return dark ? 0xFF3C4043 : 0xFFD5D9DE; }
+    static int track(boolean dark) {
+        if (Look.oled(dark)) return 0xFF2A2A2A;
+        if (Look.matte()) return dark ? 0xFF3A4450 : 0xFFD3DAE2;
+        return dark ? 0xFF3C4043 : 0xFFD5D9DE;
+    }
 
     /** A thin divider. */
-    static int line(boolean dark) { return dark ? 0xFF26272A : 0xFFE3E6EA; }
+    static int line(boolean dark) {
+        if (Look.oled(dark)) return 0xFF1A1A1A;
+        if (Look.matte()) return dark ? 0xFF2B323B : 0xFFDDE3EA;
+        return dark ? 0xFF26272A : 0xFFE3E6EA;
+    }
 
     /** Body text. */
-    static int text(boolean dark) { return dark ? 0xFFE8EAED : 0xFF202124; }
+    static int text(boolean dark) { return Look.oled(dark) ? 0xFFF2F2F2 : dark ? 0xFFE8EAED : 0xFF202124; }
 
     /** Secondary text. */
-    static int dim(boolean dark) { return dark ? 0xFF9AA0A6 : 0xFF5F6368; }
+    static int dim(boolean dark) { return Look.oled(dark) ? 0xFF8F8F8F : dark ? 0xFF9AA0A6 : 0xFF5F6368; }
+
+    /** The thin edge of a card: none in Flat, a light edge in Matte glass, a hairline in OLED at night; 0 for none. */
+    static int edge(boolean dark) {
+        if (Look.oled(dark)) return 0xFF1F1F1F;
+        if (Look.matte()) return dark ? 0x22FFFFFF : 0xCCFFFFFF;
+        return 0;
+    }
 
     /** The WCAG contrast ratio between two opaque colours, from 1 (the same) to 21 (black on white). */
     static double contrast(int argbA, int argbB) {

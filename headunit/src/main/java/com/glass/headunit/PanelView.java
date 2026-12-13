@@ -558,7 +558,7 @@ final class PanelView extends LinearLayout {
         int vpad = shortPanel ? dp(8) : pad;   // a short panel keeps its height for the lyrics
         setPadding(pad, vpad, pad, vpad);
         skyShown = "";
-        setBackground(new android.graphics.drawable.ColorDrawable(Palette.bg(dark)));
+        setBackground(Cards.backdrop(dark));
         int fg = PanelStyle.fg(dark), dim = PanelStyle.dim(dark), accent = PanelStyle.accent(dark);
 
         // everything above the lyrics scrolls if the panel is short, so the controls are never clipped
@@ -1445,7 +1445,7 @@ final class PanelView extends LinearLayout {
         }
         if (!skyShown.isEmpty()) return;
         skyShown = "flat";   // the panel's background is one flat colour now; the prayer sky is no longer drawn here
-        setBackground(new android.graphics.drawable.ColorDrawable(Palette.bg(dark)));
+        setBackground(Cards.backdrop(dark));
     }
 
     private void bindIdle() {
