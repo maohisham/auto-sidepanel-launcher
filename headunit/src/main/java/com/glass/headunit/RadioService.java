@@ -116,8 +116,10 @@ public class RadioService extends Service {
                 // keeps only one field of them and falls back to the station's name for the rest
                 java.util.List<String> entries = new java.util.ArrayList<>();
                 for (int i = 0; i < md.length(); i++) entries.add(String.valueOf(md.get(i)));
-                String raw = entries.toString();
-                if (!raw.equals(lastRaw)) { lastRaw = raw; Spike.log("radio: stream metadata " + (raw.length() > 300 ? raw.substring(0, 300) : raw)); }
+                java.util.List<String> shown = new java.util.ArrayList<>();
+                for (String e : entries) if (!e.startsWith("PRIV:")) shown.add(e);   // the 10-second timestamps would fill the log
+                String raw = shown.toString();
+                if (!shown.isEmpty() && !raw.equals(lastRaw)) { lastRaw = raw; Spike.log("radio: stream metadata " + (raw.length() > 300 ? raw.substring(0, 300) : raw)); }
                 String[] at = StreamMeta.parse(entries, stationName());
                 String a = at[0], t = at[1];
                 if (a.isEmpty() && t.isEmpty()) return;
