@@ -24,10 +24,13 @@ final class RadioStations {
     /** What a new install starts with. */
     static final String ZAYAN_URL = "https://stream.rcs.revma.com/7ww2a4tbv4uvv/hls.m3u8";
 
+    static final String Y2K_URL = "https://2000.streeemer.com/listen/2000s/radio.mp3";
+
     static final String DEFAULT_TEXT =
             "Kool 101 | https://stream.rcs.revma.com/3930238mtd3vv/hls.m3u8\n"
             + "Fly FM | https://stream.rcs.revma.com/q17aka9mtd3vv/6_gzh29r7xxr3902/playlist.m3u8\n"
-            + "Zayan FM | " + ZAYAN_URL;
+            + "Zayan FM | " + ZAYAN_URL + "\n"
+            + "Y2K Rewind | " + Y2K_URL;
 
     static final int MAX = 40;
 
@@ -158,6 +161,15 @@ final class RadioStations {
         for (Station st : list) if (st.name.equalsIgnoreCase("Zayan FM") || st.url.equals(ZAYAN_URL)) return list;
         List<Station> out = new ArrayList<>(list);
         out.add(new Station("Zayan FM", ZAYAN_URL));
+        return out;
+    }
+
+    /** The list with Y2K Rewind added at the end, unless a station of that name or address is already there or the list is full. Same list when nothing changes. */
+    static List<Station> withY2k(List<Station> list) {
+        if (list.size() >= MAX) return list;
+        for (Station st : list) if (st.name.equalsIgnoreCase("Y2K Rewind") || st.url.equals(Y2K_URL)) return list;
+        List<Station> out = new ArrayList<>(list);
+        out.add(new Station("Y2K Rewind", Y2K_URL));
         return out;
     }
 }

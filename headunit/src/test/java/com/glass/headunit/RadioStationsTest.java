@@ -14,8 +14,9 @@ public class RadioStationsTest {
     @Test
     public void theDefaultListHasKoolAndFly() {
         List<RadioStations.Station> l = RadioStations.parse(RadioStations.DEFAULT_TEXT);
-        assertEquals(3, l.size());
+        assertEquals(4, l.size());
         assertEquals("Zayan FM", l.get(2).name);
+        assertEquals("Y2K Rewind", l.get(3).name);
         assertEquals("Kool 101", l.get(0).name);
         assertEquals(KOOL, l.get(0).url);
         assertEquals("Fly FM", l.get(1).name);
@@ -128,7 +129,19 @@ public class RadioStationsTest {
         org.junit.Assert.assertEquals("http://k/l.png", a.get(0).logo);
         org.junit.Assert.assertEquals("Zayan FM", a.get(1).name);
         org.junit.Assert.assertSame(a, RadioStations.withZayan(a));
-        org.junit.Assert.assertTrue(RadioStations.parse(RadioStations.DEFAULT_TEXT).size() == 3);
+        org.junit.Assert.assertTrue(RadioStations.parse(RadioStations.DEFAULT_TEXT).size() == 4);
+    }
+
+    @Test public void withY2kAppendsOnceAndKeepsEdits() {
+        java.util.List<RadioStations.Station> l = java.util.Arrays.asList(new RadioStations.Station("Kool 101", "http://k", "http://k/l.png"));
+        java.util.List<RadioStations.Station> a = RadioStations.withY2k(l);
+        org.junit.Assert.assertEquals(2, a.size());
+        org.junit.Assert.assertEquals("http://k/l.png", a.get(0).logo);
+        org.junit.Assert.assertEquals("Y2K Rewind", a.get(1).name);
+        org.junit.Assert.assertEquals(RadioStations.Y2K_URL, a.get(1).url);
+        org.junit.Assert.assertSame(a, RadioStations.withY2k(a));
+        java.util.List<RadioStations.Station> renamed = java.util.Arrays.asList(new RadioStations.Station("My 2000s", RadioStations.Y2K_URL));
+        org.junit.Assert.assertSame(renamed, RadioStations.withY2k(renamed));
     }
 
     @Test public void moveToPutsAStationWhereTheOtherWas() {

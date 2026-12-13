@@ -166,6 +166,12 @@ final class Settings {
             sp.edit().putBoolean("radioZayanAdded", true).apply();
             if (next != list) { setRadioStations(next); list = next; }
         }
+        if (!sp.getBoolean("radioY2kAdded", false)) {
+            // one time, like Zayan FM: Y2K Rewind joins the saved list; deleting it later sticks
+            java.util.List<RadioStations.Station> next = RadioStations.withY2k(list);
+            sp.edit().putBoolean("radioY2kAdded", true).apply();
+            if (next != list) { setRadioStations(next); list = next; }
+        }
         return list;
     }
     void setRadioStations(java.util.List<RadioStations.Station> list) { sp.edit().putString("radioStationList", RadioStations.serialize(list)).apply(); }
