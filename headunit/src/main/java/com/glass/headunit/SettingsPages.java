@@ -182,6 +182,10 @@ final class SettingsPages {
         body.addView(w.note("A picture link for the station. Left empty, a radio symbol is shown."));
         final TextView msg = w.note("");
         body.addView(msg);
+        final LinearLayout logos = new LinearLayout(a);
+        logos.setOrientation(LinearLayout.VERTICAL);
+        body.addView(w.bigButton("Change logo: find by name", () -> radioLogoPicker(logos, msg, nameField.getText().toString(), logoField)));
+        body.addView(logos);
         body.addView(w.bigButton("Save", () -> {
             java.util.List<RadioStations.Station> next = RadioStations.save(s.radioStations(), index, nameField.getText().toString(), urlField.getText().toString(), logoField.getText().toString());
             if (next == null) {
@@ -230,6 +234,50 @@ final class SettingsPages {
         body.addView(msg);
         body.addView(results);
         body.addView(w.bigButton("Done", () -> radioList(body, -2, null)));
+    }
+
+    /** Looks the station's name up in the directory and lists the logos found; tap Use on one to fill the logo address. Needs a signal. */
+    private void radioLogoPicker(final LinearLayout box, final TextView msg, final String name, final EditText logoField) {
+        final String q = RadioStations.cleanName(name);
+        box.removeAllViews();
+        if (q.isEmpty()) { msg.setText("Type the station's name first."); return; }
+        msg.setText("Looking for logos for \u201c" + q + "\u201d…");
+        new Thread(() -> {
+            java.util.List<RadioPick.Cand> found = null;
+            String err = null;
+            try { found = RadioPick.logos(q, RadioBrowser.search(q, false), 12); }
+            catch (Exception e) { err = "Could not reach the radio directory. Check the signal."; }
+            final java.util.List<RadioPick.Cand> list = found;
+            final String error = err;
+            h.post(() -> {
+                if (!box.isAttachedToWindow()) return;
+                if (error != null) { msg.setText(error); return; }
+                if (list.isEmpty()) { msg.setText("No logos found for \u201c" + q + "\u201d. Try a shorter name, or paste a link."); return; }
+                msg.setText(list.size() + " logos found. Tap Use on the one you want, then Save.");
+                for (final RadioPick.Cand c : list) {
+                    LinearLayout row = new LinearLayout(a);
+                    row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                    row.setMinimumHeight(w.dp(72));
+                    android.widget.ImageView iv = new android.widget.ImageView(a);
+                    iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                    RadioLogos.show(iv, a, c.logo);
+                    LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(w.dp(56), w.dp(56));
+                    ilp.rightMargin = w.dp(12);
+                    row.addView(iv, ilp);
+                    LinearLayout words = new LinearLayout(a);
+                    words.setOrientation(LinearLayout.VERTICAL);
+                    words.addView(w.title(c.name));
+                    words.addView(w.note(c.country));
+                    row.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                    row.addView(radioButton("Use", "Use this logo for " + q, true, () -> {
+                        logoField.setText(c.logo);
+                        box.removeAllViews();
+                        msg.setText("Logo chosen. Tap Save to keep it.");
+                    }));
+                    box.addView(row);
+                }
+            });
+        }).start();
     }
 
     /** One directory result: logo, name, what it is, and an Add button (or, with a box, a tick). */
