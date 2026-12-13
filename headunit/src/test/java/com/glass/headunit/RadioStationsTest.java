@@ -14,11 +14,15 @@ public class RadioStationsTest {
     @Test
     public void theDefaultListHasKoolAndFly() {
         List<RadioStations.Station> l = RadioStations.parse(RadioStations.DEFAULT_TEXT);
-        assertEquals(2, l.size());
+        assertEquals(3, l.size());
+        assertEquals("Zayan FM", l.get(2).name);
         assertEquals("Kool 101", l.get(0).name);
         assertEquals(KOOL, l.get(0).url);
         assertEquals("Fly FM", l.get(1).name);
     }
+
+    /** Kool 101 and Fly FM only. */
+    private static List<RadioStations.Station> two() { return new java.util.ArrayList<>(RadioStations.parse(RadioStations.DEFAULT_TEXT).subList(0, 2)); }
 
     @Test
     public void musicAssistantWrapperIsTakenOff() {
@@ -45,7 +49,7 @@ public class RadioStationsTest {
 
     @Test
     public void serializeAndParseRoundTrip() {
-        List<RadioStations.Station> l = RadioStations.parse(RadioStations.DEFAULT_TEXT);
+        List<RadioStations.Station> l = two();
         assertEquals(l, RadioStations.parse(RadioStations.serialize(l)));
     }
 
@@ -57,7 +61,7 @@ public class RadioStationsTest {
 
     @Test
     public void saveAddsReplacesAndRefusesDuplicates() {
-        List<RadioStations.Station> l = RadioStations.parse(RadioStations.DEFAULT_TEXT);
+        List<RadioStations.Station> l = two();
         List<RadioStations.Station> added = RadioStations.save(l, -1, "Hot FM", KOOL, "");
         assertEquals(3, added.size());
         assertEquals("Hot FM", added.get(2).name);
@@ -72,7 +76,7 @@ public class RadioStationsTest {
 
     @Test
     public void moveStopsAtTheEnds() {
-        List<RadioStations.Station> l = RadioStations.parse(RadioStations.DEFAULT_TEXT);
+        List<RadioStations.Station> l = two();
         assertEquals("Fly FM", RadioStations.move(l, 1, -1).get(0).name);
         assertEquals(l, RadioStations.move(l, 0, -1));
         assertEquals(l, RadioStations.move(l, 1, 1));
@@ -80,7 +84,7 @@ public class RadioStationsTest {
 
     @Test
     public void removeAndAddAll() {
-        List<RadioStations.Station> l = RadioStations.parse(RadioStations.DEFAULT_TEXT);
+        List<RadioStations.Station> l = two();
         assertEquals(1, RadioStations.remove(l, 0).size());
         assertEquals(2, RadioStations.remove(l, 9).size());
         List<RadioStations.Station> more = RadioStations.addAll(l, "Kool 101 | " + KOOL + "\nHot FM | http://h.example/s\njunk");
@@ -115,5 +119,15 @@ public class RadioStationsTest {
         org.junit.Assert.assertEquals("http://a/l.png", a.get(0).logo);
         org.junit.Assert.assertSame(l, RadioStations.withLogo(l, "B", "http://x/y.png"));
         org.junit.Assert.assertSame(l, RadioStations.withLogo(l, "Z", "http://x/y.png"));
+    }
+
+    @Test public void withZayanAppendsOnceAndKeepsEdits() {
+        java.util.List<RadioStations.Station> l = java.util.Arrays.asList(new RadioStations.Station("Kool 101", "http://k", "http://k/l.png"));
+        java.util.List<RadioStations.Station> a = RadioStations.withZayan(l);
+        org.junit.Assert.assertEquals(2, a.size());
+        org.junit.Assert.assertEquals("http://k/l.png", a.get(0).logo);
+        org.junit.Assert.assertEquals("Zayan FM", a.get(1).name);
+        org.junit.Assert.assertSame(a, RadioStations.withZayan(a));
+        org.junit.Assert.assertTrue(RadioStations.parse(RadioStations.DEFAULT_TEXT).size() == 3);
     }
 }

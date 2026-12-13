@@ -154,7 +154,16 @@ final class Settings {
     void setSpeedVolume(boolean v) { sp.edit().putBoolean("speedVolume", v).apply(); }
 
     /** The user's radio stations, as saved text (see RadioStations); the default list until it is first changed. */
-    java.util.List<RadioStations.Station> radioStations() { return RadioStations.parse(sp.getString("radioStationList", RadioStations.DEFAULT_TEXT)); }
+    java.util.List<RadioStations.Station> radioStations() {
+        java.util.List<RadioStations.Station> list = RadioStations.parse(sp.getString("radioStationList", RadioStations.DEFAULT_TEXT));
+        if (!sp.getBoolean("radioZayanAdded", false)) {
+            // one time: Zayan FM joins a list saved before it was a default; deleting it later sticks
+            java.util.List<RadioStations.Station> next = RadioStations.withZayan(list);
+            sp.edit().putBoolean("radioZayanAdded", true).apply();
+            if (next != list) { setRadioStations(next); list = next; }
+        }
+        return list;
+    }
     void setRadioStations(java.util.List<RadioStations.Station> list) { sp.edit().putString("radioStationList", RadioStations.serialize(list)).apply(); }
 
     /** The built-in radio is offered as a player ("Radio") in the player list. Off by default. */
