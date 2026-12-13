@@ -58,6 +58,7 @@ final class PanelView extends LinearLayout {
     private LinearLayout radioBox, radioArea;
     private boolean shortPanel;   // the panel is under 600 dp tall: the compact player card
     private ScrollView radioScroll;
+    private String stationsPkg;   // the radio app the chips were picked for
     private String skyShown = "";
     private TextView radioTitle, radioInfo, radioPlayer;
     private MaxHeightScrollView headerScroll;
@@ -106,10 +107,16 @@ final class PanelView extends LinearLayout {
     private void bindStations() {
         if (stationRow == null) return;
         String playingTitle = RadioText.lines(now.station, now.title, now.artist)[0];   // the station's name, not the song text
-        if (stations == null || (!stationShown(playingTitle) && !playingTitle.equals(stationsFor))) {
+        boolean own = Proxy.OWN.equals(now.pkg);
+        if (own) {
+            // the built-in radio's chips are the first stations of the user's own list, so a change in Setup shows at once
+            stations = RadioChips.fromList(Settings.of(getContext()).radioStations(), playingTitle, Proxy.OWN, 4);
+            stationsFor = playingTitle;
+        } else if (stations == null || stationsPkg == null || !stationsPkg.equals(now.pkg) || (!stationShown(playingTitle) && !playingTitle.equals(stationsFor))) {
             // first time, pins changed, or a station that is not in the row started playing: pick the row again.
             // Tapping a chip that is already in the row leaves the order as it was, so the chips do not jump around.
             stations = RadioChips.pick(Pins.all(getContext()), History.recent(getContext(), 30), Proxy.VRADIO, 4);
+            stationsPkg = now.pkg;
             stationsFor = playingTitle;   // a station that still has no chip (the row is full) does not pick the row again and again
         }
         StringBuilder key = new StringBuilder(playingTitle).append('|').append(dark).append('|').append(PanelStyle.accent(dark));

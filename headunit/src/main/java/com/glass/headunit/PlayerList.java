@@ -16,6 +16,7 @@ final class PlayerList {
         if (pkg.contains("youtube.music")) return 1;
         if (l.contains("bitchord")) return 2;
         if (pkg.equals(Proxy.VRADIO)) return 3;
+        if (pkg.equals(Proxy.OWN)) return 4;
         return -1;
     }
 

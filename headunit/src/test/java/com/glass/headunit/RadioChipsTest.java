@@ -80,4 +80,24 @@ public class RadioChipsTest {
 
     @Test
     public void nullListsGiveNoChips() { assertTrue(RadioChips.pick(null, null, RADIO, 4).isEmpty()); }
+
+    @Test
+    public void ownRadioChipsAreTheFirstStationsOfTheList() {
+        java.util.List<RadioStations.Station> l = RadioStations.parse("A | http://a.example/1\nB | http://a.example/2\nC | http://a.example/3\nD | http://a.example/4\nE | http://a.example/5");
+        java.util.List<Pin> chips = RadioChips.fromList(l, "B", "me", 4);
+        assertEquals(4, chips.size());
+        assertEquals("A", chips.get(0).name);
+        assertEquals("me", chips.get(0).pkg);
+        assertEquals(Pin.STATION, chips.get(0).kind);
+        assertEquals("D", chips.get(3).name);
+    }
+
+    @Test
+    public void aPlayingStationFurtherDownTakesTheLastChip() {
+        java.util.List<RadioStations.Station> l = RadioStations.parse("A | http://a.example/1\nB | http://a.example/2\nC | http://a.example/3\nD | http://a.example/4\nE | http://a.example/5");
+        java.util.List<Pin> chips = RadioChips.fromList(l, "e", "me", 4);
+        assertEquals("E", chips.get(3).name);
+        assertEquals(4, chips.size());
+        assertEquals(0, RadioChips.fromList(null, "x", "me", 4).size());
+    }
 }

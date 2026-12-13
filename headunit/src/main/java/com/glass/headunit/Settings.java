@@ -157,6 +157,14 @@ final class Settings {
     java.util.List<RadioStations.Station> radioStations() { return RadioStations.parse(sp.getString("radioStationList", RadioStations.DEFAULT_TEXT)); }
     void setRadioStations(java.util.List<RadioStations.Station> list) { sp.edit().putString("radioStationList", RadioStations.serialize(list)).apply(); }
 
+    /** The built-in radio is offered as a player ("Radio") in the player list. Off by default. */
+    boolean builtInRadio() { return sp.getBoolean("builtInRadio", false); }
+    void setBuiltInRadio(boolean v) { sp.edit().putBoolean("builtInRadio", v).apply(); }
+
+    /** The name of the station the built-in radio played last, or empty. */
+    String radioLast() { return sp.getString("radioLast", ""); }
+    void setRadioLast(String name) { sp.edit().putString("radioLast", name == null ? "" : name).apply(); }
+
     /** The last fetched RON95 prices in RM: {BUDI95, unsubsidised}; RM 1.99 and 0 (unknown) before any fetch worked. */
     double[] fuelPrices() {
         return new double[]{Double.longBitsToDouble(sp.getLong("fuelBudi95", Double.doubleToLongBits(FuelPrice.FALLBACK_BUDI95))),

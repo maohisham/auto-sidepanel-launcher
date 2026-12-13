@@ -85,6 +85,7 @@ final class SettingsPages {
     private void music(LinearLayout box) {
         box.addView(w.switchRow("Swipe to change track", "Left or right on the song", s.swipeTrack(), s::setSwipeTrack));
         box.addView(w.switchRow("Auto-play the last player", "When the unit starts or wakes up", s.autoPlayLast(), s::setAutoPlayLast));
+        box.addView(w.switchRow("Built-in radio", "Offers \u201cRadio\u201d in the player list, with your stations below", s.builtInRadio(), s::setBuiltInRadio));
         final LinearLayout body = fold(box, "radio", "Radio stations", false);
         radioList(body, -2, null);
     }
@@ -94,7 +95,16 @@ final class SettingsPages {
         body.removeAllViews();
         final java.util.List<RadioStations.Station> list = s.radioStations();
         body.addView(w.note("Your own stations, for the built-in radio. The address is the stream link (http or https; .mp3, .aac or .m3u8). "
-                + "Playback comes in the next update."));
+                + "Play tries a station now; the line below says what happened."));
+        final TextView status = w.note(RadioService.status());
+        body.addView(status);
+        h.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (!status.isAttachedToWindow()) return;
+                status.setText(RadioService.status());
+                h.postDelayed(this, 1000);
+            }
+        }, 1000);
         if (note != null) body.addView(w.note(note));
         if (list.isEmpty()) body.addView(w.note("No stations yet."));
         for (int i = 0; i < list.size(); i++) {
@@ -103,6 +113,7 @@ final class SettingsPages {
             LinearLayout row = new LinearLayout(a);
             row.setGravity(android.view.Gravity.CENTER_VERTICAL);
             row.setMinimumHeight(w.dp(64));
+            row.addView(radioLogo(st), new LinearLayout.LayoutParams(w.dp(44), w.dp(44)));
             LinearLayout words = new LinearLayout(a);
             words.setOrientation(LinearLayout.VERTICAL);
             words.addView(w.title(st.name));
@@ -111,6 +122,7 @@ final class SettingsPages {
             url.setEllipsize(android.text.TextUtils.TruncateAt.END);
             words.addView(url);
             row.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            row.addView(radioButton("Play", "Play " + st.name, true, () -> RadioService.play(a, st.name)));
             row.addView(radioButton("▲", "Move " + st.name + " up", at > 0, () -> { s.setRadioStations(RadioStations.move(s.radioStations(), at, -1)); radioList(body, -2, null); }));
             row.addView(radioButton("▼", "Move " + st.name + " down", at < list.size() - 1, () -> { s.setRadioStations(RadioStations.move(s.radioStations(), at, 1)); radioList(body, -2, null); }));
             row.addView(radioButton("Edit", "Edit " + st.name, true, () -> radioList(body, at, null)));
@@ -122,6 +134,23 @@ final class SettingsPages {
             if (list.size() < RadioStations.MAX) body.addView(w.bigButton("Add a station", () -> radioList(body, -1, null)));
             body.addView(w.bigButton("Paste a list", () -> radioPaste(body)));
         }
+    }
+
+    /** The station's logo as a small rounded picture: the radio symbol first, then the logo once it is on the unit. */
+    private View radioLogo(RadioStations.Station st) {
+        final android.widget.ImageView iv = new android.widget.ImageView(a);
+        iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        iv.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), w.dp(8)); }
+        });
+        iv.setClipToOutline(true);
+        android.graphics.Bitmap have = RadioLogos.cached(a, st.logo);
+        iv.setImageBitmap(have != null ? have : RadioLogos.glyph());
+        if (have == null && !st.logo.isEmpty()) RadioLogos.load(a, st.logo, b -> { if (b != null) iv.setImageBitmap(b); });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w.dp(44), w.dp(44));
+        lp.rightMargin = w.dp(12);
+        iv.setLayoutParams(lp);
+        return iv;
     }
 
     private View radioButton(String label, String description, boolean enabled, Runnable r) {

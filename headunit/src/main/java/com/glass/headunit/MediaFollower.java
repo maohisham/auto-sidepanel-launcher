@@ -182,6 +182,17 @@ final class MediaFollower {
         Settings.of(ctx).setRadioStation(n, l);
     }
 
+    /** The radio's station: the built-in radio says it outright (the album field), another radio app only shows it as its first title. */
+    private void stationSeen(MediaMetadata m, String title) {
+        if (Proxy.OWN.equals(target.getPackageName())) {
+            String n = m == null ? "" : str(m.getString(MediaMetadata.METADATA_KEY_ALBUM));
+            if (!n.isEmpty()) station.expect(n);
+            return;
+        }
+        station.onMetadata(title, logoNow(), SystemClock.elapsedRealtime());
+        rememberStation();
+    }
+
     /** Follows this player now (used right after the user switches player). */
     void follow(MediaController c) {
         if (!started) { Spike.log("not following " + (c == null ? "nothing" : c.getPackageName()) + ": the panel is closed"); return; }   // a closed panel would never let go of it
@@ -192,7 +203,7 @@ final class MediaFollower {
         detach();
         target = c;
         station.newSession(SystemClock.elapsedRealtime());   // a new player: its first title is its station
-        if (ControlsPolicy.isRadio(c.getPackageName())) {
+        if (ControlsPolicy.isRadio(c.getPackageName()) && !Proxy.OWN.equals(c.getPackageName())) {
             Settings st = Settings.of(ctx);
             savedStation = st.radioStation();
             savedLogo = st.radioStationLogo();
@@ -310,7 +321,7 @@ final class MediaFollower {
         MediaMetadata m = target.getMetadata();
         String title = m == null ? "" : str(m.getString(MediaMetadata.METADATA_KEY_TITLE));
         String artist = m == null ? "" : str(m.getString(MediaMetadata.METADATA_KEY_ARTIST));
-        if (ControlsPolicy.isRadio(target.getPackageName())) { station.onMetadata(title, logoNow(), SystemClock.elapsedRealtime()); rememberStation(); }
+        if (ControlsPolicy.isRadio(target.getPackageName())) stationSeen(m, title);
         String key = target.getPackageName() + "|" + title + "|" + artist;
         if (key.equals(trackKey)) return;
         trackKey = key;
@@ -323,8 +334,8 @@ final class MediaFollower {
         final int gen = ++generation;
         refreshCover(m);
         if (title.isEmpty()) { lyricsLoading = false; return; }
-        if (Proxy.VRADIO.equals(target.getPackageName())) {
-            if (!station.name().isEmpty()) History.record(ctx, target.getPackageName(), station.name(), "");   // the station (not the song text), so it can come back as a chip; radio has no lyrics
+        if (ControlsPolicy.isRadio(target.getPackageName())) {
+            if (Proxy.VRADIO.equals(target.getPackageName()) && !station.name().isEmpty()) History.record(ctx, target.getPackageName(), station.name(), "");   // the station (not the song text), so it can come back as a chip; radio has no lyrics
             lyricsLoading = false;
             return;
         }
@@ -463,7 +474,7 @@ final class MediaFollower {
         boolean shuffleOn = shuffleAvailable && compat != null && compat.getShuffleMode() > 0;
         boolean repeatAvailable = ControlsPolicy.showRepeat(target.getPackageName(), ps == null ? 0 : ps.getActions());
         int repeatMode = repeatAvailable && compat != null ? compat.getRepeatMode() : 0;
-        if (ControlsPolicy.isRadio(target.getPackageName())) { station.onMetadata(title, logoNow(), SystemClock.elapsedRealtime()); rememberStation(); }
+        if (ControlsPolicy.isRadio(target.getPackageName())) stationSeen(m, title);
         return new NowPlaying(target.getPackageName(), Proxy.label(ctx, target.getPackageName()), title, artist,
                 isPlaying(target), pos, dur, lyrics, lyricsLoading, line, shuffleAvailable, shuffleOn, repeatAvailable, repeatMode, cover, coverId,
                 SeekRule.canSeek(target.getPackageName(), ps == null ? 0 : ps.getActions(), dur), queueTitle(),
