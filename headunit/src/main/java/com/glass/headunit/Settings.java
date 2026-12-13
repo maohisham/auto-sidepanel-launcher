@@ -181,7 +181,7 @@ final class Settings {
     void setRadioTileSize(String v) { sp.edit().putString("radioTileSize", RadioGridLook.clean(v)).apply(); }
     boolean radioShowNames() { return sp.getBoolean("radioShowNames", true); }
     void setRadioShowNames(boolean v) { sp.edit().putBoolean("radioShowNames", v).apply(); }
-    boolean radioHeroCard() { return sp.getBoolean("radioHeroCard", true); }
+    boolean radioHeroCard() { return sp.getBoolean("radioHeroCard", false); }
     void setRadioHeroCard(boolean v) { sp.edit().putBoolean("radioHeroCard", v).apply(); }
     java.util.Set<String> radioPanelHidden() { return RadioGridLook.parseHidden(sp.getString("radioPanelHidden", "")); }
     void setRadioPanelHidden(java.util.Set<String> v) { sp.edit().putString("radioPanelHidden", RadioGridLook.joinHidden(v)).apply(); }

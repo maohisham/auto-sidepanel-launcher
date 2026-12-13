@@ -94,6 +94,9 @@ final class RadioLogos {
         return d;
     }
 
+    /** Whether this address gives a picture (fetches it now, so not on the main thread); the picture is kept for later. */
+    static boolean works(Context ctx, String url) { return url != null && !url.isEmpty() && download(ctx, url) != null; }
+
     private static Bitmap download(Context ctx, String url) {
         try {
             String u = url;

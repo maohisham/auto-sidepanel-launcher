@@ -26,7 +26,9 @@ final class RadioLogoFill {
             for (String name : todo) {
                 synchronized (RadioLogoFill.class) { tried.add(name); }
                 try {
-                    String logo = pick(name, RadioBrowser.search(name, true));   // Malaysian stations first,
+                    String logo = RadioLogoSeed.forName(name);   // the address from his Home Assistant page, if it still gives a picture
+                    if (logo != null && !RadioLogos.works(ctx, logo)) logo = null;
+                    if (logo == null) logo = pick(name, RadioBrowser.search(name, true));   // Malaysian stations first,
                     if (logo == null) logo = pick(name, RadioBrowser.search(name, false));   // then the world
                     if (logo == null) continue;
                     List<RadioStations.Station> now = s.radioStations();

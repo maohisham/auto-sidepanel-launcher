@@ -274,20 +274,7 @@ final class PlayerPicker extends LinearLayout {
     }
 
     private View radioTile(final RadioStations.Station st, boolean playing) {
-        LinearLayout t = new LinearLayout(ctx);
-        t.setOrientation(VERTICAL);
-        t.setGravity(Gravity.CENTER);
-        t.setPadding(Glass.dp(ctx, 4), Glass.dp(ctx, 6), Glass.dp(ctx, 4), Glass.dp(ctx, 6));
-        int accent = PanelStyle.accent(dark);
-        if (playing) {
-            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-            g.setColor((accent & 0x00FFFFFF) | 0x24000000);
-            g.setCornerRadius(Glass.dp(ctx, 18));
-            g.setStroke(Glass.dp(ctx, 2), accent);
-            t.setBackground(g);
-        } else {
-            t.setBackground(Cards.card(ctx, dark));
-        }
+        LinearLayout t = StationTiles.tile(ctx, st, playing, false, dark, PanelStyle.accent(dark), 64, 12, true);
         t.setClickable(true);
         t.setContentDescription("Play " + st.name);
         t.setOnClickListener(v -> {
@@ -300,31 +287,6 @@ final class PlayerPicker extends LinearLayout {
             radioPendingAt = android.os.SystemClock.elapsedRealtime();
             showRadio();
         });
-        StationLogoView logo = new StationLogoView(ctx);
-        logo.set(st.name, st.logo);
-        android.widget.FrameLayout logoBox = new android.widget.FrameLayout(ctx);
-        logoBox.addView(logo, new android.widget.FrameLayout.LayoutParams(Glass.dp(ctx, 40), Glass.dp(ctx, 40)));
-        if (playing) {
-            View scrim = new View(ctx);
-            android.graphics.drawable.GradientDrawable sg = new android.graphics.drawable.GradientDrawable();
-            sg.setColor(0x99000000);
-            sg.setCornerRadius(Glass.dp(ctx, 10));
-            scrim.setBackground(sg);
-            logoBox.addView(scrim, new android.widget.FrameLayout.LayoutParams(Glass.dp(ctx, 40), Glass.dp(ctx, 40)));
-            EqualizerView eq = new EqualizerView(ctx, 0xFFFFFFFF);
-            android.widget.FrameLayout.LayoutParams ep = new android.widget.FrameLayout.LayoutParams(Glass.dp(ctx, 22), Glass.dp(ctx, 22));
-            ep.gravity = Gravity.CENTER;
-            logoBox.addView(eq, ep);
-        }
-        t.addView(logoBox, new LayoutParams(Glass.dp(ctx, 40), Glass.dp(ctx, 40)));
-        TextView name = label(st.name, 12, true, PanelStyle.fg(dark));
-        name.setGravity(Gravity.CENTER);
-        name.setSingleLine();
-        name.setEllipsize(TextUtils.TruncateAt.END);
-        LayoutParams nl = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
-        nl.topMargin = Glass.dp(ctx, 4);
-        t.addView(name, nl);
-        t.setMinimumHeight(Glass.dp(ctx, 74));
         LayoutParams lp = new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
         lp.leftMargin = Glass.dp(ctx, 3);
         lp.rightMargin = Glass.dp(ctx, 3);
