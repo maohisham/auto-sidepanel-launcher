@@ -1223,7 +1223,7 @@ final class PanelView extends LinearLayout {
             if (own) {
                 ownCover.setCover(now.cover);
                 ownTitle.setText(words[0].isEmpty() ? now.playerLabel : words[0]);
-                ownInfo.setText(words[1]);
+                ownInfo.setText(RadioText.oneLine(now.station, now.title, now.artist));   // artist - title on one line
             }
             bindStations();
         }
