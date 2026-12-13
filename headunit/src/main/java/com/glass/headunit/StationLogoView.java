@@ -21,6 +21,7 @@ final class StationLogoView extends View {
     private String name = "";
     private String logo = "";
     private Bitmap bitmap;
+    private LogoFit.Plan plan = LogoFit.WHITE_FIT;
     private int ring;   // 0 for none, else the colour of an outline just inside the edge
     private float ringDp = 3f;
 
@@ -33,9 +34,10 @@ final class StationLogoView extends View {
         this.name = name == null ? "" : name;
         this.logo = logo == null ? "" : logo;
         bitmap = RadioLogos.cached(getContext(), this.logo);
+        plan = LogoFit.plan(bitmap);
         if (bitmap == null && !this.logo.isEmpty()) {
             final String asked = this.logo;
-            RadioLogos.load(getContext(), asked, b -> { if (b != null && asked.equals(StationLogoView.this.logo)) { bitmap = b; invalidate(); } });
+            RadioLogos.load(getContext(), asked, b -> { if (b != null && asked.equals(StationLogoView.this.logo)) { bitmap = b; plan = LogoFit.plan(b); invalidate(); } });
         }
         invalidate();
     }
@@ -49,15 +51,7 @@ final class StationLogoView extends View {
         c.save();
         c.clipPath(clip);
         if (bitmap != null) {
-            paint.setColor(0xFFFFFFFF);   // white behind the logo, so a transparent one looks the same as the rest
-            c.drawRect(rect, paint);
-            float inset = Math.min(w, h) * 0.07f;
-            float bw = bitmap.getWidth(), bh = bitmap.getHeight();
-            float scale = Math.min((w - 2 * inset) / bw, (h - 2 * inset) / bh);
-            float dw = bw * scale, dh = bh * scale;
-            RectF dst = new RectF((w - dw) / 2f, (h - dh) / 2f, (w + dw) / 2f, (h + dh) / 2f);
-            paint.setFilterBitmap(true);
-            c.drawBitmap(bitmap, null, dst, paint);
+            LogoFit.draw(c, bitmap, plan, rect, paint);   // fills the square, or sits on a backing with room round it
         } else {
             int hue = StationLook.hue(name);
             paint.setColor(Color.HSVToColor(new float[]{hue, 0.42f, 0.38f}));
