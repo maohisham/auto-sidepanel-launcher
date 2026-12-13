@@ -791,6 +791,7 @@ final class SettingsPages {
         box.addView(w.bigButton("Setup wizard (permissions and first settings)", () -> a.startActivity(new Intent(a, WizardActivity.class))));
         box.addView(w.bigButton("Split-screen test (for setting up a unit)", () -> a.startActivity(new Intent(a, SplitProbeActivity.class))));
         box.addView(w.bigButton("Bluetooth scan (for tyre sensors)", () -> a.startActivity(new Intent(a, BleScanActivity.class))));
+        box.addView(w.bigButton("Calls and messages check (phone heads-up test)", () -> a.startActivity(new Intent(a, CallMsgCheckActivity.class))));
         box.addView(w.bigButton("Open the log", () -> a.startActivity(new Intent(a, LogActivity.class))));
     }
 

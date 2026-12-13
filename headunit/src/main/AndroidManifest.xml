@@ -23,6 +23,11 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Setup > Bluetooth scan: lists nearby BLE devices while that page is open (Android 12+ "Nearby devices") -->
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+    <!-- Setup > Calls and messages check: names the connected phone and Bluetooth profiles, and watches call state. Read-only. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <!-- Only asked for if the user taps "Test message events" on that page; message text is never read. -->
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
 
     <!-- Lets the panel see the real players and their media browser services. -->
@@ -34,6 +39,10 @@
         <package android:name="app.revanced.android.apps.youtube.music" />
         <package android:name="com.google.android.apps.youtube.music" />
         <package android:name="com.ilv.vradio" />
+        <!-- Calls and messages check: which call screens are installed. -->
+        <intent>
+            <action android:name="android.telecom.InCallService" />
+        </intent>
         <!-- Every app with a launcher icon, so the panel can offer Waze, Sygic, Teras, Tuju, Pintaz and the like. -->
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -137,6 +146,11 @@
             android:name=".BleScanActivity"
             android:exported="false"
             android:label="Bluetooth scan" />
+
+        <activity
+            android:name=".CallMsgCheckActivity"
+            android:exported="false"
+            android:label="Calls and messages check" />
 
         <activity
             android:name=".SplitProbeActivity"
