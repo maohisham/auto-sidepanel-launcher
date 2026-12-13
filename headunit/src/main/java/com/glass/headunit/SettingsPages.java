@@ -115,9 +115,9 @@ final class SettingsPages {
             row.addView(radioButton("▼", "Move " + st.name + " down", at < list.size() - 1, () -> { s.setRadioStations(RadioStations.move(s.radioStations(), at, 1)); radioList(body, -2, null); }));
             row.addView(radioButton("Edit", "Edit " + st.name, true, () -> radioList(body, at, null)));
             body.addView(row);
-            if (editing == at) radioEditor(body, at, st.name, st.url);
+            if (editing == at) radioEditor(body, at, st.name, st.url, st.logo);
         }
-        if (editing == -1) radioEditor(body, -1, "", "");
+        if (editing == -1) radioEditor(body, -1, "", "", "");
         if (editing == -2) {
             if (list.size() < RadioStations.MAX) body.addView(w.bigButton("Add a station", () -> radioList(body, -1, null)));
             body.addView(w.bigButton("Paste a list", () -> radioPaste(body)));
@@ -138,17 +138,21 @@ final class SettingsPages {
         return b;
     }
 
-    private void radioEditor(final LinearLayout body, final int index, String name, String address) {
+    private void radioEditor(final LinearLayout body, final int index, String name, String address, String logo) {
         body.addView(w.title("Name"));
         final EditText nameField = field(name, "Kool 101", android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS);
         body.addView(nameField);
         body.addView(w.title("Stream address"));
         final EditText urlField = field(address, "https://…", android.text.InputType.TYPE_TEXT_VARIATION_URI);
         body.addView(urlField);
+        body.addView(w.title("Logo address (optional)"));
+        final EditText logoField = field(logo, "https://…/logo.png", android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        body.addView(logoField);
+        body.addView(w.note("A picture link for the station. Left empty, a radio symbol is shown."));
         final TextView msg = w.note("");
         body.addView(msg);
         body.addView(w.bigButton("Save", () -> {
-            java.util.List<RadioStations.Station> next = RadioStations.save(s.radioStations(), index, nameField.getText().toString(), urlField.getText().toString());
+            java.util.List<RadioStations.Station> next = RadioStations.save(s.radioStations(), index, nameField.getText().toString(), urlField.getText().toString(), logoField.getText().toString());
             if (next == null) {
                 msg.setText(RadioStations.cleanName(nameField.getText().toString()).isEmpty() ? "Give the station a name."
                         : RadioStations.cleanUrl(urlField.getText().toString()).isEmpty() ? "The address must start with http:// or https://."
@@ -164,7 +168,7 @@ final class SettingsPages {
 
     private void radioPaste(final LinearLayout body) {
         body.removeAllViews();
-        body.addView(w.note("One station per line: name | address. Stations whose name is already in the list are skipped."));
+        body.addView(w.note("One station per line: name | address, or name | address | logo. Stations whose name is already in the list are skipped."));
         final EditText box = field("", "Kool 101 | https://…", android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         box.setSingleLine(false);
         box.setMinLines(4);

@@ -5,8 +5,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The user's own radio stations (name and stream address), kept as plain text, one "name | address" per line, which is
- * also what the paste-a-list box takes. Pure: no Android classes, so it can be tested on the JVM.
+ * The user's own radio stations (name, stream address and an optional logo address), kept as plain text, one
+ * "name | address" or "name | address | logo" per line, which is also what the paste-a-list box takes. Pure: no Android classes, so it can be tested on the JVM.
  */
 final class RadioStations {
 
@@ -14,10 +14,11 @@ final class RadioStations {
 
     /** One station. */
     static final class Station {
-        final String name, url;
-        Station(String name, String url) { this.name = name; this.url = url; }
-        @Override public boolean equals(Object o) { return o instanceof Station && ((Station) o).name.equals(name) && ((Station) o).url.equals(url); }
-        @Override public int hashCode() { return name.hashCode() * 31 + url.hashCode(); }
+        final String name, url, logo;   // logo is the address of a picture, or "" for none (the radio glyph is shown then)
+        Station(String name, String url) { this(name, url, ""); }
+        Station(String name, String url, String logo) { this.name = name; this.url = url; this.logo = logo == null ? "" : logo; }
+        @Override public boolean equals(Object o) { return o instanceof Station && ((Station) o).name.equals(name) && ((Station) o).url.equals(url) && ((Station) o).logo.equals(logo); }
+        @Override public int hashCode() { return (name.hashCode() * 31 + url.hashCode()) * 31 + logo.hashCode(); }
     }
 
     /** What a new install starts with. */
@@ -46,6 +47,9 @@ final class RadioStations {
         return u;
     }
 
+    /** A logo address: http or https, or "" for none or anything else. */
+    static String cleanLogo(String raw) { return cleanUrl(raw); }
+
     /** A name for the list: trimmed, one line, at most 40 characters. */
     static String cleanName(String raw) {
         if (raw == null) return "";
@@ -61,11 +65,11 @@ final class RadioStations {
         List<Station> out = new ArrayList<>();
         if (text == null) return out;
         for (String line : text.split("\n")) {
-            int bar = line.indexOf('|');
-            if (bar < 0) continue;
-            String name = cleanName(line.substring(0, bar)), url = cleanUrl(line.substring(bar + 1));
+            String[] f = line.split("\\|", 3);
+            if (f.length < 2) continue;
+            String name = cleanName(f[0]), url = cleanUrl(f[1]), logo = f.length > 2 ? cleanLogo(f[2]) : "";
             if (name.isEmpty() || url.isEmpty() || indexOf(out, name) >= 0) continue;
-            out.add(new Station(name, url));
+            out.add(new Station(name, url, logo));
             if (out.size() >= MAX) break;
         }
         return out;
@@ -73,7 +77,7 @@ final class RadioStations {
 
     static String serialize(List<Station> list) {
         StringBuilder sb = new StringBuilder();
-        for (Station s : list) sb.append(sb.length() > 0 ? "\n" : "").append(s.name).append(" | ").append(s.url);
+        for (Station s : list) sb.append(sb.length() > 0 ? "\n" : "").append(s.name).append(" | ").append(s.url).append(s.logo.isEmpty() ? "" : " | " + s.logo);
         return sb.toString();
     }
 
@@ -86,17 +90,17 @@ final class RadioStations {
 
     /**
      * Adds a station, or replaces the one at index (index -1 adds at the end). Returns the new list, or null when the
-     * name or address is not usable, the name is already used by another station, or the list is full.
+     * name or address is not usable (a logo address that is not usable is simply left out), the name is already used by another station, or the list is full.
      */
-    static List<Station> save(List<Station> list, int index, String name, String url) {
-        String n = cleanName(name), u = cleanUrl(url);
+    static List<Station> save(List<Station> list, int index, String name, String url, String logo) {
+        String n = cleanName(name), u = cleanUrl(url), lg = cleanLogo(logo);
         if (n.isEmpty() || u.isEmpty()) return null;
         int same = indexOf(list, n);
         if (same >= 0 && same != index) return null;
         List<Station> out = new ArrayList<>(list);
-        if (index >= 0 && index < out.size()) out.set(index, new Station(n, u));
+        if (index >= 0 && index < out.size()) out.set(index, new Station(n, u, lg));
         else if (out.size() >= MAX) return null;
-        else out.add(new Station(n, u));
+        else out.add(new Station(n, u, lg));
         return out;
     }
 

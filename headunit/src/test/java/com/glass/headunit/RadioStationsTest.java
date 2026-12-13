@@ -58,15 +58,15 @@ public class RadioStationsTest {
     @Test
     public void saveAddsReplacesAndRefusesDuplicates() {
         List<RadioStations.Station> l = RadioStations.parse(RadioStations.DEFAULT_TEXT);
-        List<RadioStations.Station> added = RadioStations.save(l, -1, "Hot FM", KOOL);
+        List<RadioStations.Station> added = RadioStations.save(l, -1, "Hot FM", KOOL, "");
         assertEquals(3, added.size());
         assertEquals("Hot FM", added.get(2).name);
-        assertNull(RadioStations.save(l, -1, "kool 101", KOOL));          // already there
-        assertNull(RadioStations.save(l, 1, "Kool 101", KOOL));           // another station has it
-        List<RadioStations.Station> same = RadioStations.save(l, 0, "Kool 101", "http://x.example/a");   // keeps its own name
+        assertNull(RadioStations.save(l, -1, "kool 101", KOOL, ""));          // already there
+        assertNull(RadioStations.save(l, 1, "Kool 101", KOOL, ""));           // another station has it
+        List<RadioStations.Station> same = RadioStations.save(l, 0, "Kool 101", "http://x.example/a", "");   // keeps its own name
         assertEquals("http://x.example/a", same.get(0).url);
-        assertNull(RadioStations.save(l, -1, "", KOOL));
-        assertNull(RadioStations.save(l, -1, "X", "bad"));
+        assertNull(RadioStations.save(l, -1, "", KOOL, ""));
+        assertNull(RadioStations.save(l, -1, "X", "bad", ""));
         assertEquals(2, l.size());                                          // the old list is never changed
     }
 
@@ -94,6 +94,18 @@ public class RadioStationsTest {
         for (int i = 0; i < 60; i++) sb.append("S").append(i).append(" | http://h.example/").append(i).append("\n");
         List<RadioStations.Station> l = RadioStations.parse(sb.toString());
         assertEquals(RadioStations.MAX, l.size());
-        assertNull(RadioStations.save(l, -1, "One more", KOOL));
+        assertNull(RadioStations.save(l, -1, "One more", KOOL, ""));
+    }
+
+    @Test
+    public void aLogoAddressIsOptionalAndSurvivesTheRoundTrip() {
+        List<RadioStations.Station> l = RadioStations.parse("A | http://a.example/1 | https://logo.example/a.png\nB | http://a.example/2\nC | http://a.example/3 | not a logo");
+        assertEquals("https://logo.example/a.png", l.get(0).logo);
+        assertEquals("", l.get(1).logo);
+        assertEquals("", l.get(2).logo);
+        assertEquals(l, RadioStations.parse(RadioStations.serialize(l)));
+        List<RadioStations.Station> saved = RadioStations.save(l, 1, "B", "http://a.example/2", "https://logo.example/b.png");
+        assertEquals("https://logo.example/b.png", saved.get(1).logo);
+        assertEquals("", RadioStations.save(l, 1, "B", "http://a.example/2", "junk").get(1).logo);
     }
 }
