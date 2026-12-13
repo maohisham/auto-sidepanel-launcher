@@ -28,7 +28,7 @@ final class Cards {
         v.setElevation(dark || Look.gradientBackdrop() ? 0f : Glass.dp(v.getContext(), 2));
     }
 
-    /** The panel's background: a flat colour, or in Matte glass a soft gradient that the cards sit on. */
+    /** The panel's background: a flat colour, or in Frosted glass a hazy gradient that the cards sit on. */
     static Drawable backdrop(boolean dark) {
         if (Look.liquid()) {   // a soft blue glow at the top left, a violet one at the bottom right: the glass has something to catch
             GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
@@ -37,15 +37,18 @@ final class Cards {
         }
         if (Look.opaque()) return new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 dark ? new int[]{0xFF1A1E24, 0xFF101317} : new int[]{0xFFF2F5F9, 0xFFE2E7EE});
-        if (!Look.matte()) return new ColorDrawable(Palette.bg(dark));
+        if (!Look.frosted()) return new ColorDrawable(Palette.bg(dark));
         return new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                dark ? new int[]{0xFF2A3340, 0xFF161A20, 0xFF0F1216} : new int[]{0xFFFFFFFF, 0xFFE6EBF1, 0xFFD9E0E8});
+                dark ? new int[]{0xFF475365, 0xFF2A313B, 0xFF1C2128} : new int[]{0xFFFFFFFF, 0xFFE9EDF2, 0xFFDCE2EA});
     }
 
     private static Drawable rounded(Context c, boolean dark, int color, boolean big) {
         GradientDrawable g = new GradientDrawable();
         g.setColor(color);
-        if (Look.opaque()) {   // solid, with a lighter top and a darker bottom, like a glossy slab
+        if (Look.frosted()) {   // milky: a pale haze across the top left that fades into the card
+            g.setOrientation(GradientDrawable.Orientation.TL_BR);
+            g.setColors(new int[]{lighten(color, big ? 0.10f : 0.12f), color, lighten(color, 0.03f)});
+        } else if (Look.opaque()) {   // solid, with a lighter top and a darker bottom, like a glossy slab
             g.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
             g.setColors(new int[]{lighten(color, big ? 0.07f : 0.09f), color});
         } else if (Look.liquid()) {   // see-through: a diagonal sheen over what is behind it
@@ -57,7 +60,7 @@ final class Cards {
         g.setCornerRadius(Glass.dp(c, radiusDp()));
         int edge = Palette.edge(dark);
         if (edge != 0 && big) g.setStroke(Math.max(1, Glass.dp(c, 1)), edge);
-        else if (edge != 0 && (Look.matte() || Look.liquid())) g.setStroke(Math.max(1, Glass.dp(c, 1)), Palette.edge(dark) & 0x00FFFFFF | 0x14000000);
+        else if (edge != 0 && (Look.frosted() || Look.liquid())) g.setStroke(Math.max(1, Glass.dp(c, 1)), Palette.edge(dark) & 0x00FFFFFF | 0x14000000);
         return g;
     }
 

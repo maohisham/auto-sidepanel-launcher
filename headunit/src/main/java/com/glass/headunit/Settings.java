@@ -40,7 +40,7 @@ final class Settings {
         }
         return sp.getInt("theme", ThemeDefault.AUTO);
     }
-    /** The look of the cards and background: 0 Flat (today's), 1 Matte glass, 2 OLED (true black at night). */
+    /** The look of the cards and background: 0 Flat (today's), 1 Frosted glass, 2 OLED (true black at night). */
     int style() { return Look.clamp(sp.getInt("style", Look.FLAT)); }
     void setStyle(int v) { Look.current = Look.clamp(v); sp.edit().putInt("style", Look.clamp(v)).apply(); }
 
