@@ -25,4 +25,10 @@ public class RadioGridFitTest {
         assertEquals(5, RadioGridFit.columns(1000, false));
         assertEquals(3, RadioGridFit.columns(900, true));
     }
+
+    @Test public void theChooseMusicGridAlwaysUsesSmallTiles() {
+        assertEquals(3, RadioGridFit.smallColumns(333));
+        assertEquals(4, RadioGridFit.smallColumns(515));
+        assertEquals(6, RadioGridFit.smallColumns(1200));
+    }
 }

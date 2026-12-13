@@ -249,20 +249,25 @@ final class PlayerPicker extends LinearLayout {
         if (list.isEmpty()) {
             content.addView(label("No stations yet. Add some in Setup > Music > Radio stations.", 14, false, PanelStyle.dim(dark)), gapParams(8));
         }
+        // small tiles, 3 to 6 to a row by the width, so a dozen stations show at once (same look as the Music tab in a split)
+        final int perRow = RadioGridFit.smallColumns(ctx.getResources().getConfiguration().screenWidthDp);
         LinearLayout row = null;
         for (int i = 0; i < list.size(); i++) {
-            if (i % 2 == 0) {
+            if (i % perRow == 0) {
                 row = new LinearLayout(ctx);
                 row.setOrientation(HORIZONTAL);
-                content.addView(row, gapParams(i == 0 ? 8 : 10));
+                content.addView(row, gapParams(i == 0 ? 8 : 4));
             }
             row.addView(radioTile(list.get(i), list.get(i).name.equalsIgnoreCase(radioShown)));
         }
-        if (list.size() % 2 == 1 && row != null) {   // keep the last tile the same size as the others
-            View pad = new View(ctx);
-            LayoutParams pl = new LayoutParams(0, 1, 1f);
-            pl.leftMargin = Glass.dp(ctx, 5);
-            row.addView(pad, pl);
+        if (row != null) {   // keep the last tiles the same size as the others
+            for (int k = row.getChildCount(); k < perRow; k++) {
+                View pad = new View(ctx);
+                LayoutParams pl = new LayoutParams(0, 1, 1f);
+                pl.leftMargin = Glass.dp(ctx, 3);
+                pl.rightMargin = Glass.dp(ctx, 3);
+                row.addView(pad, pl);
+            }
         }
         radioBar.setVisibility(VISIBLE);
         radioTick.run();
@@ -272,13 +277,13 @@ final class PlayerPicker extends LinearLayout {
         LinearLayout t = new LinearLayout(ctx);
         t.setOrientation(VERTICAL);
         t.setGravity(Gravity.CENTER);
-        int pad = Glass.dp(ctx, 8);
-        t.setPadding(pad, pad, pad, pad);
+        t.setPadding(Glass.dp(ctx, 4), Glass.dp(ctx, 6), Glass.dp(ctx, 4), Glass.dp(ctx, 6));
         int accent = PanelStyle.accent(dark);
         if (playing) {
             android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-            g.setColor(accent);
-            g.setCornerRadius(Glass.dp(ctx, 16));
+            g.setColor((accent & 0x00FFFFFF) | 0x24000000);
+            g.setCornerRadius(Glass.dp(ctx, 18));
+            g.setStroke(Glass.dp(ctx, 2), accent);
             t.setBackground(g);
         } else {
             t.setBackground(Cards.card(ctx, dark));
@@ -291,28 +296,38 @@ final class PlayerPicker extends LinearLayout {
             p.kind = Pin.STATION;
             p.name = st.name;
             switcher.playPin(p);
-            radioPending = st.name;   // the tile fills at once; the bar follows within a second
+            radioPending = st.name;   // the tile is marked at once; the bar follows within a second
             radioPendingAt = android.os.SystemClock.elapsedRealtime();
             showRadio();
         });
-        ImageView logo = new ImageView(ctx);
-        logo.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        logo.setOutlineProvider(new ViewOutlineProvider() {
-            @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), Glass.dp(ctx, 10)); }
-        });
-        logo.setClipToOutline(true);
-        RadioLogos.show(logo, ctx, st.logo);
-        t.addView(logo, new LayoutParams(Glass.dp(ctx, 56), Glass.dp(ctx, 56)));
-        TextView name = label(st.name, 14, true, playing ? Accent.onAccent(accent) : PanelStyle.fg(dark));
+        StationLogoView logo = new StationLogoView(ctx);
+        logo.set(st.name, st.logo);
+        android.widget.FrameLayout logoBox = new android.widget.FrameLayout(ctx);
+        logoBox.addView(logo, new android.widget.FrameLayout.LayoutParams(Glass.dp(ctx, 40), Glass.dp(ctx, 40)));
+        if (playing) {
+            View scrim = new View(ctx);
+            android.graphics.drawable.GradientDrawable sg = new android.graphics.drawable.GradientDrawable();
+            sg.setColor(0x99000000);
+            sg.setCornerRadius(Glass.dp(ctx, 10));
+            scrim.setBackground(sg);
+            logoBox.addView(scrim, new android.widget.FrameLayout.LayoutParams(Glass.dp(ctx, 40), Glass.dp(ctx, 40)));
+            EqualizerView eq = new EqualizerView(ctx, 0xFFFFFFFF);
+            android.widget.FrameLayout.LayoutParams ep = new android.widget.FrameLayout.LayoutParams(Glass.dp(ctx, 22), Glass.dp(ctx, 22));
+            ep.gravity = Gravity.CENTER;
+            logoBox.addView(eq, ep);
+        }
+        t.addView(logoBox, new LayoutParams(Glass.dp(ctx, 40), Glass.dp(ctx, 40)));
+        TextView name = label(st.name, 12, true, PanelStyle.fg(dark));
         name.setGravity(Gravity.CENTER);
         name.setSingleLine();
         name.setEllipsize(TextUtils.TruncateAt.END);
         LayoutParams nl = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
-        nl.topMargin = Glass.dp(ctx, 6);
+        nl.topMargin = Glass.dp(ctx, 4);
         t.addView(name, nl);
-        LayoutParams lp = new LayoutParams(0, Glass.dp(ctx, 112), 1f);
-        lp.leftMargin = Glass.dp(ctx, 5);
-        lp.rightMargin = Glass.dp(ctx, 5);
+        t.setMinimumHeight(Glass.dp(ctx, 74));
+        LayoutParams lp = new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
+        lp.leftMargin = Glass.dp(ctx, 3);
+        lp.rightMargin = Glass.dp(ctx, 3);
         t.setLayoutParams(lp);
         return t;
     }
