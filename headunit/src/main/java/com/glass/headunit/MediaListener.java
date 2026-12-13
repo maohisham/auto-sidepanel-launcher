@@ -11,7 +11,14 @@ public class MediaListener extends NotificationListenerService {
     @Override
     public void onListenerConnected() {
         super.onListenerConnected();
+        CallMsgProbe.listenerConnected = true;
         AutoPlay.schedule(this, 10_000, "media listener connected");
+    }
+
+    @Override
+    public void onListenerDisconnected() {
+        super.onListenerDisconnected();
+        CallMsgProbe.listenerConnected = false;
     }
 
     private final java.util.Map<String, String> navText = new java.util.HashMap<>();
@@ -20,6 +27,7 @@ public class MediaListener extends NotificationListenerService {
     /** Only Google Maps and Waze are read, for the trip helper test; every other app returns before anything is read. */
     @Override
     public void onNotificationPosted(android.service.notification.StatusBarNotification sbn) {
+        CallMsgProbe.posted(sbn);   // only counts, and only while Setup > Calls and messages check is open
         if (sbn == null || !NavLog.watched(sbn.getPackageName())) return;
         try {
             android.os.Bundle x = sbn.getNotification().extras;
