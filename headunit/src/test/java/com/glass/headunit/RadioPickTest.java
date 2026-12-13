@@ -116,4 +116,20 @@ public class RadioPickTest {
         assertEquals("", RadioPick.siteIcon("not a url"));
         assertEquals("", RadioPick.siteIcon(""));
     }
+
+    @Test
+    public void suggestionsIncludeTheNewFiveWithFallbackSpellings() {
+        for (String n : new String[]{"IKIM FM", "Lite FM", "Totally Radio 00s", "Capital FM UK", "Heart UK"}) assertTrue(n, RadioSuggest.NAMES.contains(n));
+        assertEquals("Capital FM UK", RadioSuggest.queries("Capital FM UK").get(0));
+        assertTrue(RadioSuggest.queries("Capital FM UK").contains("Capital UK"));
+        assertEquals(1, RadioSuggest.queries("Heart UK").size());
+        for (String n : RadioSuggest.NAMES) assertEquals(n, RadioSuggest.queries(n).get(0));
+    }
+
+    @Test
+    public void exactDirectoryIdsAreKnownForSomeStations() {
+        assertEquals("7297d926-c866-4fb3-87eb-11703ae8d108", RadioSuggest.directoryId(" IKIM FM "));
+        assertNull(RadioSuggest.directoryId("Lite FM"));
+        assertNull(RadioSuggest.directoryId(null));
+    }
 }
