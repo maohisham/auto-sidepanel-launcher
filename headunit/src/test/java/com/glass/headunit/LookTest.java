@@ -32,8 +32,8 @@ public class LookTest {
     }
 
     @Test
-    public void matteGlassHasAnEdgeAndReadableText() {
-        Look.current = Look.MATTE;
+    public void frostedGlassHasAnEdgeAndReadableText() {
+        Look.current = Look.FROSTED;
         for (boolean dark : new boolean[]{true, false}) {
             assertNotEquals(0, Palette.edge(dark));
             assertNotEquals(Palette.bg(dark), Palette.card(dark));

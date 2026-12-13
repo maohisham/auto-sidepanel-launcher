@@ -486,13 +486,13 @@ final class SettingsPages {
             Spike.log("settings: theme " + i + ", restyling the page");
             a.recreate();
         }));
-        box.addView(w.list("Style", new String[]{"Flat", "Matte glass", "OLED", "Opaque glass", "Liquid glass"}, s.style(), i -> {
+        box.addView(w.list("Style", new String[]{"Flat", "Frosted glass", "OLED", "Opaque glass", "Liquid glass"}, s.style(), i -> {
             if (i == s.style()) return;
             s.setStyle(i);
             Spike.log("settings: style " + i + ", restyling the page");
             a.recreate();
         }));
-        box.addView(w.note("OLED is true black at night and the normal light look by day. Matte glass is soft frosted cards, Opaque glass is solid and glossy, Liquid glass is see-through with bright edges."));
+        box.addView(w.note("OLED is true black at night and the normal light look by day. Frosted glass is milky and softly lit, Opaque glass is solid and glossy, Liquid glass is see-through with bright edges."));
         box.addView(w.note("Auto: light from sunrise to Maghrib, dark after, by the prayer times where the car is."));
         box.addView(w.segments("Text size", new String[]{"Small", "Medium", "Large"}, s.textSize(), s::setTextSize));
         box.addView(w.list("Lyrics text size", new String[]{"Same as the panel", "Small", "Medium", "Large", "Extra large"}, s.lyricsSize() + 1, i -> s.setLyricsSize(i - 1)));
