@@ -8,10 +8,10 @@ import org.junit.Test;
 public class RadioGridLookTest {
     @Test public void autoKeepsToday() {
         RadioGridLook narrow = RadioGridLook.resolve("auto", 333, false, true);
-        assertEquals(40, narrow.pictureDp); assertEquals(74, narrow.minHeightDp);
+        assertEquals(68, narrow.pictureDp);
         assertEquals(RadioGridFit.columns(333, false), narrow.columns);
         RadioGridLook wide = RadioGridLook.resolve(null, 1000, true, true);
-        assertEquals(56, wide.pictureDp); assertEquals(15, wide.nameSp);
+        assertEquals(104, wide.pictureDp); assertEquals(14, wide.nameSp);
         assertEquals(RadioGridFit.columns(1000, true), wide.columns);
     }
     @Test public void sizesGrowAndColumnsShrink() {
@@ -27,12 +27,15 @@ public class RadioGridLookTest {
     @Test public void narrowAlwaysTwoAtLeast() {
         assertEquals(2, RadioGridLook.resolve("large", 200, false, true).columns);
     }
-    @Test public void namesOffIsShorterAndDenser() {
-        RadioGridLook on = RadioGridLook.resolve("medium", 600, false, true);
-        RadioGridLook off = RadioGridLook.resolve("medium", 600, false, false);
-        assertTrue(off.minHeightDp < on.minHeightDp);
-        assertTrue(off.columns >= on.columns);
-        assertFalse(off.names);
+    @Test public void tilesFitTheirColumns() {
+        for (String size : new String[]{"auto", "small", "medium", "large"}) for (int w : new int[]{333, 515, 1000}) {
+            RadioGridLook k = RadioGridLook.resolve(size, w, false, true);
+            int room = (w - 24) / k.columns - 2 * k.marginDp;
+            assertTrue(size + " " + w + ": " + k.pictureDp + " in " + room, k.pictureDp <= room || k.columns == 2);
+        }
+    }
+    @Test public void namesFlagIsKept() {
+        assertFalse(RadioGridLook.resolve("medium", 600, false, false).names);
     }
     @Test public void stepWalksAndClamps() {
         assertEquals("small", RadioGridLook.step("auto", -1));

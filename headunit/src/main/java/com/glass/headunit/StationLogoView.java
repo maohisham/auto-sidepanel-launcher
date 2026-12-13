@@ -21,8 +21,13 @@ final class StationLogoView extends View {
     private String name = "";
     private String logo = "";
     private Bitmap bitmap;
+    private int ring;   // 0 for none, else the colour of an outline just inside the edge
+    private float ringDp = 3f;
 
     StationLogoView(Context ctx) { super(ctx); }
+
+    /** An outline in this colour around the picture (0 removes it): the station that plays, or the one picked to move. */
+    void setRing(int color) { if (ring != color) { ring = color; invalidate(); } }
 
     void set(String name, String logo) {
         this.name = name == null ? "" : name;
@@ -37,7 +42,7 @@ final class StationLogoView extends View {
 
     @Override protected void onDraw(Canvas c) {
         float w = getWidth(), h = getHeight();
-        float r = Math.min(w, h) * 0.25f;
+        float r = Math.min(w, h) * 0.2f;
         rect.set(0, 0, w, h);
         clip.reset();
         clip.addRoundRect(rect, r, r, Path.Direction.CW);
@@ -46,7 +51,7 @@ final class StationLogoView extends View {
         if (bitmap != null) {
             paint.setColor(0xFFFFFFFF);   // white behind the logo, so a transparent one looks the same as the rest
             c.drawRect(rect, paint);
-            float inset = Math.min(w, h) * 0.12f;
+            float inset = Math.min(w, h) * 0.07f;
             float bw = bitmap.getWidth(), bh = bitmap.getHeight();
             float scale = Math.min((w - 2 * inset) / bw, (h - 2 * inset) / bh);
             float dw = bw * scale, dh = bh * scale;
@@ -65,5 +70,14 @@ final class StationLogoView extends View {
             c.drawText(t, w / 2f, h / 2f - (paint.ascent() + paint.descent()) / 2f, paint);
         }
         c.restore();
+        if (ring != 0) {
+            float sw = ringDp * getResources().getDisplayMetrics().density;
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(sw);
+            paint.setColor(ring);
+            rect.set(sw / 2f, sw / 2f, w - sw / 2f, h - sw / 2f);
+            c.drawRoundRect(rect, r, r, paint);
+            paint.setStyle(Paint.Style.FILL);
+        }
     }
 }

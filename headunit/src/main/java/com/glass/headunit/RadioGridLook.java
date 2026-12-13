@@ -29,15 +29,11 @@ final class RadioGridLook {
         int pic, sp, min, pitch, margin;
         if (AUTO.equals(size)) {
             boolean dense = RadioGridFit.dense(widthDp);
-            pic = dense ? 40 : 56; sp = dense ? 12 : 15; min = dense ? 74 : 116; margin = dense ? 3 : 4;
+            pic = dense ? 68 : 104; sp = dense ? 12 : 14; min = pic; margin = dense ? 3 : 4;
             pitch = 0;
-        } else if (SMALL.equals(size)) { pic = 36; sp = 12; min = 66; pitch = 92; margin = 3; }
-        else if (MEDIUM.equals(size)) { pic = 48; sp = 13; min = 90; pitch = 118; margin = 4; }
-        else { pic = 64; sp = 16; min = 124; pitch = 160; margin = 5; }
-        if (!showNames) {
-            min = pic + 18;
-            if (pitch > 0) pitch = pitch * 4 / 5;
-        }
+        } else if (SMALL.equals(size)) { pic = 60; sp = 12; min = 60; pitch = 84; margin = 3; }
+        else if (MEDIUM.equals(size)) { pic = 80; sp = 13; min = 80; pitch = 110; margin = 4; }
+        else { pic = 104; sp = 15; min = 104; pitch = 140; margin = 4; }
         int cols;
         if (AUTO.equals(size)) cols = RadioGridFit.columns(widthDp, hero);
         else cols = Math.max(2, Math.min(8, (widthDp - (hero ? RadioGridFit.HERO_SPACE_DP : 0) - 24) / pitch));

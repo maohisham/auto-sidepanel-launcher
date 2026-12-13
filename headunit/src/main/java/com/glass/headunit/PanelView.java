@@ -265,52 +265,10 @@ final class PanelView extends LinearLayout {
         return tl;
     }
 
-    /** One station tile: the picture on top, the name under it. The playing one has an accent ring and an equalizer over its picture. */
+    /** One station tile: the logo as a rounded square with the name under it (see StationTiles). */
     private View stationTile(final RadioStations.Station st, final int at, boolean playing, int accent, RadioGridLook look) {
-        final int pic = look.pictureDp;   // the picture's side in dp
-        final boolean dense = look.pictureDp < 56;
-        LinearLayout tile = new LinearLayout(getContext());
-        tile.setOrientation(VERTICAL);
-        tile.setGravity(Gravity.CENTER);
-        tile.setMinimumHeight(dp(look.minHeightDp));
-        tile.setPadding(dp(dense ? 4 : 8), dp(dense ? 6 : 10), dp(dense ? 4 : 8), dp(dense ? 6 : 10));
-        android.graphics.drawable.Drawable bg;
-        if (playing || (arranging && arrangePick == at)) {
-            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-            g.setColor(playing ? ((accent & 0x00FFFFFF) | 0x24000000) : 0x33FFFFFF);
-            g.setCornerRadius(dp(18));
-            g.setStroke(dp(playing ? 2 : 3), accent);
-            bg = g;
-        } else {
-            bg = Cards.raised(getContext(), dark);
-        }
-        tile.setBackground(bg);
-        android.widget.FrameLayout logoBox = new android.widget.FrameLayout(getContext());
-        StationLogoView logo = new StationLogoView(getContext());
-        logo.set(st.name, st.logo);
-        logoBox.addView(logo, new android.widget.FrameLayout.LayoutParams(dp(pic), dp(pic)));
-        if (playing) {
-            View scrim = new View(getContext());
-            android.graphics.drawable.GradientDrawable sg = new android.graphics.drawable.GradientDrawable();
-            sg.setColor(0x99000000);
-            sg.setCornerRadius(dp(14));
-            scrim.setBackground(sg);
-            logoBox.addView(scrim, new android.widget.FrameLayout.LayoutParams(dp(pic), dp(pic)));
-            EqualizerView eq = new EqualizerView(getContext(), 0xFFFFFFFF);
-            eq.setMoving(now.playing);
-            android.widget.FrameLayout.LayoutParams ep = new android.widget.FrameLayout.LayoutParams(dp(pic / 2 + 4), dp(pic / 2 + 4));
-            ep.gravity = Gravity.CENTER;
-            logoBox.addView(eq, ep);
-        }
-        tile.addView(logoBox, new LayoutParams(dp(pic), dp(pic)));
-        TextView name = text(look.nameSp, true, PanelStyle.fg(dark));
-        name.setText(st.name);
-        name.setSingleLine();
-        name.setGravity(Gravity.CENTER);
-        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        LayoutParams nl = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
-        nl.topMargin = dp(dense ? 4 : 8);
-        if (look.names) tile.addView(name, nl);
+        LinearLayout tile = StationTiles.tile(getContext(), st, playing, arranging && arrangePick == at, dark, accent,
+                look.pictureDp, look.nameSp, look.names);
         tile.setClickable(true);
         tile.setContentDescription("Play " + st.name);
         tile.setOnClickListener(v -> {
