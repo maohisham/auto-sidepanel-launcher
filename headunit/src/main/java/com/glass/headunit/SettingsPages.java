@@ -782,6 +782,7 @@ final class SettingsPages {
         box.addView(w.bigButton("Set as the default home app", () -> { HomeLauncher.requestDefault(a); a.rebuildBody(); }));
         box.addView(w.bigButton("Setup wizard (permissions and first settings)", () -> a.startActivity(new Intent(a, WizardActivity.class))));
         box.addView(w.bigButton("Split-screen test (for setting up a unit)", () -> a.startActivity(new Intent(a, SplitProbeActivity.class))));
+        box.addView(w.bigButton("Bluetooth scan (for tyre sensors)", () -> a.startActivity(new Intent(a, BleScanActivity.class))));
         box.addView(w.bigButton("Open the log", () -> a.startActivity(new Intent(a, LogActivity.class))));
     }
 
