@@ -38,6 +38,7 @@ public class PanelActivity extends Activity {
     private int tickCount;
     private Prayer.Data lastPrayer;
     private Weather.Data lastWeather;
+    private int lookApplied = -1;   // the style applyStyle last used; a new one redraws every screen, as a new theme does
     private Boolean darkApplied;   // what applyStyle last used, so the Sun theme switches when the time comes
     private boolean freshStart;   // true until the first start of this new panel has been handled
     private long lastSpeedAt;   // when the last GPS speed arrived (0 = none yet)
@@ -48,6 +49,7 @@ public class PanelActivity extends Activity {
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
+            if (lookApplied != -1 && lookApplied != Look.current) applyStyle(getResources().getConfiguration());   // Settings picked a new Style: draw it here at once
             panel.tick();
             bar.setStyle(panel.isDark(), panel.accent(), getResources().getConfiguration().screenWidthDp, PanelFit.isShortScreen(getResources().getConfiguration().screenHeightDp));   // the accent follows the cover
             // a speed that stops being refreshed (GPS lost its fix) turns to dashes rather than staying frozen
@@ -119,10 +121,16 @@ public class PanelActivity extends Activity {
         boolean night = (c.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         boolean dark = Themes.dark(this, night);
         darkApplied = dark;
+        boolean lookChanged = lookApplied != -1 && lookApplied != Look.current;
+        lookApplied = Look.current;
         panel.setStyle(PanelMode.forWidthDp(c.screenWidthDp), s.textSize(), s.lyricsSize(), dark);
         panel.setSwipeEnabled(s.swipeTrack());
         getWindow().getDecorView().setBackgroundColor(PanelStyle.bg(dark));
         if (bar != null) bar.setStyle(dark, panel.accent(), c.screenWidthDp, PanelFit.isShortScreen(c.screenHeightDp));
+        if (lookChanged) {   // a new Style in Settings: the open full-panel screens and the bubbles were drawn in the old one
+            Spike.log("theme: style " + Look.current + ", drawing the screens again");
+            redrawScreens();
+        }
     }
 
     /** New prayer and weather data: kept for the start summary, and Syuruk and Maghrib saved for the Sun theme. */
@@ -285,17 +293,22 @@ public class PanelActivity extends Activity {
         if (!demo) updateRain();
         if (!demo) DriveRecorder.start(this);   // recording stopped while parked: back on before the next leg
         boolean dark = Themes.dark(this);
-        if (darkApplied != null && dark != darkApplied) {
+        if (lookApplied != -1 && lookApplied != Look.current) {   // Settings (in another window) picked a new Style: draw it here too
+            applyStyle(getResources().getConfiguration());
+        } else if (darkApplied != null && dark != darkApplied) {
             Spike.log("theme: sun switches to " + (dark ? "dark" : "light"));
             applyStyle(getResources().getConfiguration());
-            // full-panel screens and the bubbles were drawn in the old colours: draw them again
-            if (picker != null) { hidePicker(); showPicker(); }
-            if (appsGrid != null) { hideApps(); showApps(); }
-            if (weatherScreen != null) { hideWeather(); showWeather(); }
-            if (driveScreen != null) { hideDrive(); showDrive(); }
-            if (prayerScreen != null) { hidePrayer(); showPrayer(); }
-            if (!demo) BubbleService.apply(this);   // redraws the bubbles in the new colours
+            redrawScreens();   // full-panel screens and the bubbles were drawn in the old colours
         }
+    }
+
+    private void redrawScreens() {
+        if (picker != null) { hidePicker(); showPicker(); }
+        if (appsGrid != null) { hideApps(); showApps(); }
+        if (weatherScreen != null) { hideWeather(); showWeather(); }
+        if (driveScreen != null) { hideDrive(); showDrive(); }
+        if (prayerScreen != null) { hidePrayer(); showPrayer(); }
+        if (!demo) BubbleService.apply(this);   // redraws the bubbles in the new colours
     }
 
     /** Writes where the panel's own window is on the screen: the one place the layout can be read without the window helper. */
