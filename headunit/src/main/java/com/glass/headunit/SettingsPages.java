@@ -113,7 +113,11 @@ final class SettingsPages {
             LinearLayout row = new LinearLayout(a);
             row.setGravity(android.view.Gravity.CENTER_VERTICAL);
             row.setMinimumHeight(w.dp(64));
-            row.addView(radioLogo(st), new LinearLayout.LayoutParams(w.dp(44), w.dp(44)));
+            View logoView = radioLogo(st);
+            logoView.setClickable(true);
+            logoView.setContentDescription("Change logo of " + st.name);
+            logoView.setOnClickListener(v -> radioList(body, at, null));   // opens the editor, where "Change logo: find by name" is
+            row.addView(logoView, new LinearLayout.LayoutParams(w.dp(44), w.dp(44)));
             LinearLayout words = new LinearLayout(a);
             words.setOrientation(LinearLayout.VERTICAL);
             words.addView(w.title(st.name));
