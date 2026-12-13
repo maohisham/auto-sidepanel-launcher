@@ -61,7 +61,7 @@ final class RadioBrowser {
             if (url.isEmpty()) url = RadioStations.cleanUrl(o.optString("url", ""));
             if (name.isEmpty() || url.isEmpty()) continue;
             out.add(new RadioPick.Cand(name, url, RadioStations.cleanLogo(o.optString("favicon", "")), o.optString("codec", ""),
-                    o.optString("countrycode", ""), o.optInt("bitrate", 0), o.optInt("hls", 0) == 1, o.optInt("lastcheckok", 1) == 1));
+                    o.optString("countrycode", ""), o.optInt("bitrate", 0), o.optInt("hls", 0) == 1, o.optInt("lastcheckok", 1) == 1, o.optString("homepage", "").trim()));
         }
         return out;
     }
