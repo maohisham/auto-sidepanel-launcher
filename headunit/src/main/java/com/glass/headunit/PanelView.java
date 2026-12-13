@@ -687,7 +687,9 @@ final class PanelView extends LinearLayout {
         dl.bottomMargin = dp(8);
         stripBox.addView(divider, dl);
         stripBox.addView(weatherBox, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 0.75f));
-        headerBlock.addView(stripBox);
+        LinearLayout.LayoutParams stripLp = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+        stripLp.bottomMargin = dp(shortPanel ? 8 : 10);   // a gap under the strip, like between other stacked cards: what sits below never touches it
+        headerBlock.addView(stripBox, stripLp);
         // a long drive: a break suggestion, tap to search for an R&R. On a wide strip it sits under the weather, as a
         // chip like Find masjid, so the panel doesn't grow; otherwise it is a slim row of its own under the strip
         breakRow = text(16, true, accent);
@@ -701,7 +703,7 @@ final class PanelView extends LinearLayout {
             if (onBreakDismissed != null) onBreakDismissed.run();
         });
         LayoutParams br = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
-        br.topMargin = dp(8);
+        br.topMargin = 0;   // the strip above has its own gap
         headerBlock.addView(breakRow, br);
         bindTrip();
 
