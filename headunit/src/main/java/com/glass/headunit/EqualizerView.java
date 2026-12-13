@@ -20,6 +20,8 @@ final class EqualizerView extends View {
 
     void setMoving(boolean m) { moving = m; invalidate(); }
 
+    void setColor(int color) { paint.setColor(color); invalidate(); }
+
     /** Height of bar i (0..2) as a share of the view, at time ms. Pure so it can be tested. */
     static float level(int i, long ms, boolean moving) {
         if (!moving) return 0.55f;
