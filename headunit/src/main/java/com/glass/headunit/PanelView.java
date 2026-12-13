@@ -196,7 +196,10 @@ final class PanelView extends LinearLayout {
             LinearLayout head = new LinearLayout(getContext());
             head.setGravity(Gravity.CENTER_VERTICAL);
             TextView hint = text(15, false, PanelStyle.dim(dark));
-            hint.setText(arrangePick < 0 ? "Tap the station to move" : "Now tap where it goes");
+            String pickedName = arrangePick >= 0 && arrangePick < list.size() ? list.get(arrangePick).name : "";
+            hint.setText(pickedName.isEmpty() ? "Tap a station to move" : "Moving " + pickedName + ": tap where it goes");
+            hint.setSingleLine();
+            hint.setEllipsize(TextUtils.TruncateAt.END);
             head.addView(hint, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
             head.addView(sizeChip("\u2212", "Smaller tiles", -1, accent));
             TextView sz = text(13, false, PanelStyle.dim(dark));
@@ -282,7 +285,8 @@ final class PanelView extends LinearLayout {
             if (onPlayPin != null) onPlayPin.accept(p);
         });
         tile.setOnLongClickListener(v -> {   // hold a station to start arranging; not while the car is moving
-            if (arranging || (speedFix && speedKmh > 5f)) return true;
+            if (arranging) { arrangeTap(at); return true; }   // a slow tap counts as a tap, so moving can go on
+            if (speedFix && speedKmh > 5f) return true;
             setArranging(true);
             arrangeTap(at);
             return true;
@@ -292,6 +296,7 @@ final class PanelView extends LinearLayout {
 
     /** Starts or ends arranging the grid; it ends by itself after 30 seconds without a tap. */
     private void setArranging(boolean on) {
+        Spike.log("radio grid: arranging " + (on ? "on" : "off"));
         removeCallbacks(arrangeTimeout);
         arranging = on;
         arrangePick = -1;
@@ -305,14 +310,17 @@ final class PanelView extends LinearLayout {
         removeCallbacks(arrangeTimeout);
         postDelayed(arrangeTimeout, 30000);
         Settings s = Settings.of(getContext());
+        final int scrollY = radioScroll == null ? 0 : radioScroll.getScrollY();
         if (arrangePick < 0) arrangePick = at;
         else if (arrangePick == at) arrangePick = -1;
         else {
             s.setRadioStations(RadioStations.moveTo(s.radioStations(), arrangePick, at));
-            arrangePick = -1;
+            Spike.log("radio grid: moved " + arrangePick + " to " + at + ", still arranging");
+            arrangePick = -1;   // the mode stays on: the next tap picks another station
         }
         stationsKey = null;
         if (now != null) bindStations();
+        if (radioScroll != null) radioScroll.post(() -> radioScroll.scrollTo(0, scrollY));   // the grid is rebuilt: stay where it was
     }
 
     /** The live dot pulses only while the radio view shows, and always on the dot that exists now (a rebuild makes a new one). */
