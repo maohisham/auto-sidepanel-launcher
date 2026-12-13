@@ -122,7 +122,7 @@ final class PanelView extends LinearLayout {
             stationsPkg = now.pkg;
             stationsFor = playingTitle;   // a station that still has no chip (the row is full) does not pick the row again and again
         }
-        StringBuilder key = new StringBuilder(playingTitle).append('|').append(now.playing).append('|').append(dark).append('|').append(PanelStyle.accent(dark));
+        StringBuilder key = new StringBuilder(playingTitle).append('|').append(now.playing).append('|').append(arranging).append(arrangePick).append('|').append(dark).append('|').append(PanelStyle.accent(dark));
         for (Pin p : stations) key.append('|').append(p.name);
         if (own) for (RadioStations.Station st : Settings.of(getContext()).radioStations()) key.append('|').append(st.name).append('=').append(st.logo);
         if (!Changed.key(stationsKey, key.toString())) return;
@@ -158,7 +158,30 @@ final class PanelView extends LinearLayout {
         final java.util.List<RadioStations.Station> list = Settings.of(getContext()).radioStations();
         final int perRow = 4;
         LinearLayout row = null;
+        if (arranging) {
+            // a short line and one button: it can never stay on screen, it ends by itself after a while
+            LinearLayout head = new LinearLayout(getContext());
+            head.setGravity(Gravity.CENTER_VERTICAL);
+            TextView hint = text(14, false, PanelStyle.dim(dark));
+            hint.setText(arrangePick < 0 ? "Tap the station to move" : "Now tap where it goes");
+            head.addView(hint, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+            TextView done = text(14, true, Accent.onAccent(PanelStyle.accent(dark)));
+            done.setText("Done");
+            done.setPadding(dp(18), dp(8), dp(18), dp(8));
+            android.graphics.drawable.GradientDrawable dg = new android.graphics.drawable.GradientDrawable();
+            dg.setColor(PanelStyle.accent(dark));
+            dg.setCornerRadius(dp(20));
+            done.setBackground(dg);
+            done.setClickable(true);
+            done.setContentDescription("Done arranging");
+            done.setOnClickListener(v -> setArranging(false));
+            head.addView(done);
+            LayoutParams hl = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+            hl.bottomMargin = dp(4);
+            stationGrid.addView(head, hl);
+        }
         for (int i = 0; i < list.size(); i++) {
+            final int at = i;
             if (i % perRow == 0) {
                 row = new LinearLayout(getContext());
                 stationGrid.addView(row, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
@@ -177,6 +200,13 @@ final class PanelView extends LinearLayout {
                 bg = g;
             } else {
                 bg = Cards.raised(getContext(), dark);
+            }
+            if (arranging && arrangePick == i) {
+                android.graphics.drawable.GradientDrawable pg = new android.graphics.drawable.GradientDrawable();
+                pg.setColor(0x33FFFFFF);
+                pg.setCornerRadius(dp(14));
+                pg.setStroke(dp(3), PanelStyle.accent(dark));
+                bg = pg;
             }
             tile.setBackground(bg);
             android.widget.ImageView logo = new android.widget.ImageView(getContext());
@@ -213,11 +243,18 @@ final class PanelView extends LinearLayout {
             tile.setClickable(true);
             tile.setContentDescription("Play " + st.name);
             tile.setOnClickListener(v -> {
+                if (arranging) { arrangeTap(at); return; }
                 Pin p = new Pin();
                 p.pkg = Proxy.OWN;
                 p.kind = Pin.STATION;
                 p.name = st.name;
                 if (onPlayPin != null) onPlayPin.accept(p);
+            });
+            tile.setOnLongClickListener(v -> {   // hold a station to start arranging; not while the car is moving
+                if (arranging || (speedFix && speedKmh > 5f)) return true;
+                setArranging(true);
+                arrangeTap(at);
+                return true;
             });
             LayoutParams tl = new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
             tl.setMargins(dp(3), dp(3), dp(3), dp(3));
@@ -227,6 +264,31 @@ final class PanelView extends LinearLayout {
         if (row != null) for (int k = row.getChildCount(); k < perRow; k++) row.addView(new View(getContext()), new LayoutParams(0, 0, 1f));
         // stations without a logo look theirs up by name once; the grid redraws when they arrive
         RadioLogoFill.run(getContext(), () -> post(() -> { stationsKey = null; if (now != null) bindStations(); }));
+    }
+
+    /** Starts or ends arranging the grid; it ends by itself after 30 seconds without a tap. */
+    private void setArranging(boolean on) {
+        removeCallbacks(arrangeTimeout);
+        arranging = on;
+        arrangePick = -1;
+        if (on) postDelayed(arrangeTimeout, 30000);
+        stationsKey = null;
+        if (now != null) bindStations();
+    }
+
+    /** A tap while arranging: the first picks a station, the second moves it to that place (a tap on the same one lets go). */
+    private void arrangeTap(int at) {
+        removeCallbacks(arrangeTimeout);
+        postDelayed(arrangeTimeout, 30000);
+        Settings s = Settings.of(getContext());
+        if (arrangePick < 0) arrangePick = at;
+        else if (arrangePick == at) arrangePick = -1;
+        else {
+            s.setRadioStations(RadioStations.moveTo(s.radioStations(), arrangePick, at));
+            arrangePick = -1;
+        }
+        stationsKey = null;
+        if (now != null) bindStations();
     }
 
     /** The live dot pulses only while the radio view shows, and always on the dot that exists now (a rebuild makes a new one). */
@@ -442,6 +504,9 @@ final class PanelView extends LinearLayout {
     private android.widget.HorizontalScrollView stationScroll;
     private LinearLayout stationRow;
     private LinearLayout stationGrid;
+    private boolean arranging;      // the grid is being rearranged: a tap picks a station, the next tap says where it goes
+    private int arrangePick = -1;
+    private final Runnable arrangeTimeout = () -> setArranging(false);
     private java.util.List<Pin> stations;
     private String stationsKey, stationsFor;
     private java.util.function.Consumer<Pin> onPlayPin;
