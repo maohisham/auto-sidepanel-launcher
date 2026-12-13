@@ -166,7 +166,7 @@ final class PanelView extends LinearLayout {
         final java.util.List<RadioStations.Station> list = Settings.of(getContext()).radioStations();
         final int widthDp = getResources().getConfiguration().screenWidthDp;
         final int playingAt = RadioStations.indexOf(list, playingTitle);
-        final boolean hero = !arranging && widthDp >= HERO_MIN_PANEL_DP && playingAt >= 0;
+        final boolean hero = !arranging && !RadioGridFit.dense(widthDp) && playingAt >= 0;
         final int accent = PanelStyle.accent(dark);
         heroBox.setVisibility(hero ? VISIBLE : GONE);
         if (hero) {
@@ -183,7 +183,8 @@ final class PanelView extends LinearLayout {
             hg.setStroke(dp(2), accent);
             heroBox.setBackground(hg);
         }
-        final int perRow = Math.max(2, Math.min(5, (widthDp - (hero ? HERO_DP + 12 : 0) - 40) / 150));
+        final boolean dense = RadioGridFit.dense(widthDp);
+        final int perRow = RadioGridFit.columns(widthDp, hero);
         if (arranging) {
             // a short line and one button: it can never stay on screen, it ends by itself after a while
             LinearLayout head = new LinearLayout(getContext());
@@ -215,7 +216,7 @@ final class PanelView extends LinearLayout {
                 stationGrid.addView(row, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
             }
             shown++;
-            row.addView(stationTile(list.get(i), i, i == playingAt, accent), tileParams());
+            row.addView(stationTile(list.get(i), i, i == playingAt, accent, dense), tileParams(dense));
         }
         // the last row keeps its tiles the same width
         if (row != null) for (int k = row.getChildCount(); k < perRow; k++) row.addView(new View(getContext()), new LayoutParams(0, 0, 1f));
@@ -223,19 +224,21 @@ final class PanelView extends LinearLayout {
         RadioLogoFill.run(getContext(), () -> post(() -> { stationsKey = null; if (now != null) bindStations(); }));
     }
 
-    private LayoutParams tileParams() {
+    private LayoutParams tileParams(boolean dense) {
         LayoutParams tl = new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
-        tl.setMargins(dp(4), dp(4), dp(4), dp(4));
+        int m = dense ? 3 : 4;
+        tl.setMargins(dp(m), dp(m), dp(m), dp(m));
         return tl;
     }
 
     /** One station tile: the picture on top, the name under it. The playing one has an accent ring and an equalizer over its picture. */
-    private View stationTile(final RadioStations.Station st, final int at, boolean playing, int accent) {
+    private View stationTile(final RadioStations.Station st, final int at, boolean playing, int accent, boolean dense) {
+        final int pic = dense ? 40 : 56;   // the picture's side in dp
         LinearLayout tile = new LinearLayout(getContext());
         tile.setOrientation(VERTICAL);
         tile.setGravity(Gravity.CENTER);
-        tile.setMinimumHeight(dp(116));
-        tile.setPadding(dp(8), dp(10), dp(8), dp(10));
+        tile.setMinimumHeight(dp(dense ? 74 : 116));
+        tile.setPadding(dp(dense ? 4 : 8), dp(dense ? 6 : 10), dp(dense ? 4 : 8), dp(dense ? 6 : 10));
         android.graphics.drawable.Drawable bg;
         if (playing || (arranging && arrangePick == at)) {
             android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
@@ -250,28 +253,28 @@ final class PanelView extends LinearLayout {
         android.widget.FrameLayout logoBox = new android.widget.FrameLayout(getContext());
         StationLogoView logo = new StationLogoView(getContext());
         logo.set(st.name, st.logo);
-        logoBox.addView(logo, new android.widget.FrameLayout.LayoutParams(dp(56), dp(56)));
+        logoBox.addView(logo, new android.widget.FrameLayout.LayoutParams(dp(pic), dp(pic)));
         if (playing) {
             View scrim = new View(getContext());
             android.graphics.drawable.GradientDrawable sg = new android.graphics.drawable.GradientDrawable();
             sg.setColor(0x99000000);
             sg.setCornerRadius(dp(14));
             scrim.setBackground(sg);
-            logoBox.addView(scrim, new android.widget.FrameLayout.LayoutParams(dp(56), dp(56)));
+            logoBox.addView(scrim, new android.widget.FrameLayout.LayoutParams(dp(pic), dp(pic)));
             EqualizerView eq = new EqualizerView(getContext(), 0xFFFFFFFF);
             eq.setMoving(now.playing);
-            android.widget.FrameLayout.LayoutParams ep = new android.widget.FrameLayout.LayoutParams(dp(26), dp(26));
+            android.widget.FrameLayout.LayoutParams ep = new android.widget.FrameLayout.LayoutParams(dp(pic / 2 + 4), dp(pic / 2 + 4));
             ep.gravity = Gravity.CENTER;
             logoBox.addView(eq, ep);
         }
-        tile.addView(logoBox, new LayoutParams(dp(56), dp(56)));
-        TextView name = text(15, true, PanelStyle.fg(dark));
+        tile.addView(logoBox, new LayoutParams(dp(pic), dp(pic)));
+        TextView name = text(dense ? 12 : 15, true, PanelStyle.fg(dark));
         name.setText(st.name);
         name.setSingleLine();
         name.setGravity(Gravity.CENTER);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LayoutParams nl = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
-        nl.topMargin = dp(8);
+        nl.topMargin = dp(dense ? 4 : 8);
         tile.addView(name, nl);
         tile.setClickable(true);
         tile.setContentDescription("Play " + st.name);
@@ -533,7 +536,6 @@ final class PanelView extends LinearLayout {
     private LinearLayout stationRow;
     private LinearLayout stationGrid;
     private static final int HERO_DP = 250;   // the playing station's card is this wide
-    private static final int HERO_MIN_PANEL_DP = 700;   // narrower panels show every station as a tile and no card
     private boolean arranging;      // the grid is being rearranged: a tap picks a station, the next tap says where it goes
     private int arrangePick = -1;
     private final Runnable arrangeTimeout = () -> setArranging(false);
@@ -903,10 +905,11 @@ final class PanelView extends LinearLayout {
         ownBar = new LinearLayout(getContext());
         ownBar.setOrientation(HORIZONTAL);
         ownBar.setGravity(Gravity.CENTER_VERTICAL);
-        ownBar.setPadding(dp(10), dp(8), dp(10), dp(8));
+        final boolean narrowBar = RadioGridFit.dense(getResources().getConfiguration().screenWidthDp);
+        ownBar.setPadding(dp(narrowBar ? 8 : 10), dp(narrowBar ? 6 : 8), dp(narrowBar ? 8 : 10), dp(narrowBar ? 6 : 8));
         Cards.apply(ownBar, dark);
         ownBar.setVisibility(GONE);
-        ownCover = new CoverView(getContext(), dark, 48);
+        ownCover = new CoverView(getContext(), dark, narrowBar ? 40 : 48);
         ownBar.addView(ownCover);
         LinearLayout ownWords = new LinearLayout(getContext());
         ownWords.setOrientation(VERTICAL);
@@ -1250,7 +1253,7 @@ final class PanelView extends LinearLayout {
         if (mediaRow.getParent() != null) ((ViewGroup) mediaRow.getParent()).removeView(mediaRow);
         if (own) {
             // the buttons share the one row with the station name and song text
-            want.addView(mediaRow, new LayoutParams(dp(240), LayoutParams.WRAP_CONTENT));
+            want.addView(mediaRow, new LayoutParams(dp(RadioGridFit.dense(getResources().getConfiguration().screenWidthDp) ? 190 : 240), LayoutParams.WRAP_CONTENT));
             return;
         }
         LayoutParams lp = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
