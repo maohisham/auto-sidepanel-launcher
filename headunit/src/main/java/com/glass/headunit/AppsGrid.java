@@ -72,7 +72,7 @@ final class AppsGrid extends LinearLayout {
         this.dark = dark;
         this.onClose = onClose;
         setOrientation(VERTICAL);
-        setBackground(new android.graphics.drawable.ColorDrawable(Palette.bg(dark)));
+        setBackground(Cards.backdrop(dark));
         int pad = Glass.dp(ctx, 16);
         setPadding(pad, pad, pad, pad);
         setClickable(true); // swallow touches so the panel below is not pressed through it

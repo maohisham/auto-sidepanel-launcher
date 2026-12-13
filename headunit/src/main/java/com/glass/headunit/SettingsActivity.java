@@ -66,7 +66,7 @@ public class SettingsActivity extends Activity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.HORIZONTAL);
-        root.setBackgroundColor(PanelStyle.bg(dark));
+        root.setBackground(Cards.backdrop(dark));
 
         ScrollView railScroll = new ScrollView(this);
         rail = new LinearLayout(this);

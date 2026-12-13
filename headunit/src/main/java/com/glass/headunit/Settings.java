@@ -40,6 +40,10 @@ final class Settings {
         }
         return sp.getInt("theme", ThemeDefault.AUTO);
     }
+    /** The look of the cards and background: 0 Flat (today's), 1 Matte glass, 2 OLED (true black at night). */
+    int style() { return Look.clamp(sp.getInt("style", Look.FLAT)); }
+    void setStyle(int v) { Look.current = Look.clamp(v); sp.edit().putInt("style", Look.clamp(v)).apply(); }
+
     void setTheme(int v) { sp.edit().putInt("theme", Math.max(0, Math.min(3, v))).apply(); }
 
     /** The last known Syuruk and Maghrib, in minutes since midnight, for the Sun theme; -1 while unknown. */

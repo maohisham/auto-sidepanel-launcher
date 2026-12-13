@@ -20,7 +20,7 @@ final class PrayerScreen extends LinearLayout {
         this.data = data;
         setOrientation(VERTICAL);
         this.dark = dark;
-        setBackground(new android.graphics.drawable.ColorDrawable(Palette.bg(dark)));
+        setBackground(Cards.backdrop(dark));
         setClickable(true); // swallow touches so the panel below is not pressed through it
         int pad = Glass.dp(ctx, mode == PanelMode.COMPACT ? 14 : 20);
         setPadding(pad, pad, pad, pad);
