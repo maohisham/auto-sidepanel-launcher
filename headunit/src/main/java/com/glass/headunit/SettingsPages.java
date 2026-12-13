@@ -132,6 +132,8 @@ final class SettingsPages {
         if (editing == -1) radioEditor(body, -1, "", "", "");
         if (editing == -2) {
             if (list.size() < RadioStations.MAX) body.addView(w.bigButton("Add a station", () -> radioList(body, -1, null)));
+            body.addView(w.bigButton("Find a station by name", () -> radioFind(body)));
+            body.addView(w.bigButton("Add suggested Malaysian stations", () -> radioSuggest(body)));
             body.addView(w.bigButton("Paste a list", () -> radioPaste(body)));
         }
     }
@@ -193,6 +195,137 @@ final class SettingsPages {
         }));
         if (index >= 0) body.addView(w.bigButton("Delete this station", () -> { s.setRadioStations(RadioStations.remove(s.radioStations(), index)); radioList(body, -2, "Deleted."); }));
         body.addView(w.bigButton("Cancel", () -> radioList(body, -2, null)));
+    }
+
+    /** Search the public radio directory by name; Add fills in the stream address and the logo. */
+    private void radioFind(final LinearLayout body) {
+        body.removeAllViews();
+        body.addView(w.note("Type part of a station's name. Needs a signal. Tap Add to put it in your list with its stream and logo."));
+        final EditText q = field("", "Kool", android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        body.addView(q);
+        final LinearLayout results = new LinearLayout(a);
+        results.setOrientation(LinearLayout.VERTICAL);
+        final TextView msg = w.note("");
+        body.addView(w.bigButton("Search", () -> {
+            final String text = q.getText().toString().trim();
+            if (text.isEmpty()) { msg.setText("Type a name first."); return; }
+            msg.setText("Searching…");
+            results.removeAllViews();
+            new Thread(() -> {
+                java.util.List<RadioPick.Cand> found = null;
+                String err = null;
+                try { found = RadioPick.rank(text, RadioBrowser.search(text, false), 40); }
+                catch (Exception e) { err = "Could not reach the radio directory (" + e.getClass().getSimpleName() + "). Check the signal."; }
+                final java.util.List<RadioPick.Cand> list = found;
+                final String error = err;
+                h.post(() -> {
+                    if (!body.isAttachedToWindow()) return;
+                    if (error != null) { msg.setText(error); return; }
+                    if (list.isEmpty()) { msg.setText("Nothing found for \u201c" + text + "\u201d. Try fewer letters."); return; }
+                    msg.setText(Math.min(list.size(), 12) + " found.");
+                    for (int i = 0; i < list.size() && i < 12; i++) results.addView(candRow(list.get(i), null, msg, null));
+                });
+            }).start();
+        }));
+        body.addView(msg);
+        body.addView(results);
+        body.addView(w.bigButton("Done", () -> radioList(body, -2, null)));
+    }
+
+    /** One directory result: logo, name, what it is, and an Add button (or, with a box, a tick). */
+    private View candRow(final RadioPick.Cand c, final String useName, final TextView msg, final android.widget.CheckBox box) {
+        LinearLayout row = new LinearLayout(a);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(w.dp(64));
+        if (box != null) row.addView(box);
+        final android.widget.ImageView iv = new android.widget.ImageView(a);
+        iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        iv.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), w.dp(8)); }
+        });
+        iv.setClipToOutline(true);
+        RadioLogos.show(iv, a, c.logo);
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(w.dp(44), w.dp(44));
+        ilp.rightMargin = w.dp(12);
+        row.addView(iv, ilp);
+        LinearLayout words = new LinearLayout(a);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.addView(w.title(useName != null ? useName : c.name));
+        TextView sub = w.note(c.describe());
+        sub.setSingleLine();
+        sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        words.addView(sub);
+        row.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        if (box == null) {
+            row.addView(radioButton("Add", "Add " + c.name, true, () -> {
+                java.util.List<RadioStations.Station> next = RadioStations.save(s.radioStations(), -1, c.name, c.url, c.logo);
+                if (next == null) { msg.setText("\u201c" + c.name + "\u201d is already in your list, or the list is full."); return; }
+                s.setRadioStations(next);
+                msg.setText("Added \u201c" + c.name + "\u201d.");
+                row.setVisibility(View.GONE);
+            }));
+        }
+        return row;
+    }
+
+    /** Looks each suggested name up in the directory, then lets you tick which to add. A name it cannot match is flagged. */
+    private void radioSuggest(final LinearLayout body) {
+        body.removeAllViews();
+        final java.util.List<String> names = RadioSuggest.missing(s.radioStations());
+        if (names.isEmpty()) {
+            body.addView(w.note("All the suggested stations are already in your list."));
+            body.addView(w.bigButton("Done", () -> radioList(body, -2, null)));
+            return;
+        }
+        final TextView msg = w.note("Looking up " + names.size() + " stations… (needs a signal)");
+        body.addView(msg);
+        final LinearLayout rows = new LinearLayout(a);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        body.addView(rows);
+        new Thread(() -> {
+            final java.util.List<RadioPick.Cand> picked = new java.util.ArrayList<>();
+            final java.util.List<String> failed = new java.util.ArrayList<>();
+            boolean offline = false;
+            for (String n : names) {
+                RadioPick.Cand best = null;
+                try {
+                    best = RadioPick.best(n, RadioBrowser.search(n, true));
+                    if (best == null) best = RadioPick.best(n, RadioBrowser.search(n, false));
+                } catch (Exception e) { offline = true; }
+                picked.add(best);
+                if (best == null) failed.add(n);
+            }
+            final boolean off = offline && failed.size() == names.size();
+            h.post(() -> {
+                if (!body.isAttachedToWindow()) return;
+                if (off) { msg.setText("Could not reach the radio directory. Check the signal and try again."); body.addView(w.bigButton("Done", () -> radioList(body, -2, null))); return; }
+                msg.setText((names.size() - failed.size()) + " of " + names.size() + " found. Untick any you do not want.");
+                final java.util.List<android.widget.CheckBox> boxes = new java.util.ArrayList<>();
+                for (int i = 0; i < names.size(); i++) {
+                    RadioPick.Cand c = picked.get(i);
+                    if (c == null) { rows.addView(w.note("\u201c" + names.get(i) + "\u201d: not found. Use Find a station by name."));
+                        boxes.add(null); continue; }
+                    android.widget.CheckBox box = new android.widget.CheckBox(a);
+                    box.setChecked(true);
+                    box.setContentDescription("Add " + names.get(i));
+                    boxes.add(box);
+                    rows.addView(candRow(c, names.get(i), msg, box));
+                }
+                body.addView(w.bigButton("Add the ticked stations", () -> {
+                    java.util.List<RadioStations.Station> list = s.radioStations();
+                    int added = 0;
+                    for (int i = 0; i < names.size(); i++) {
+                        android.widget.CheckBox b = boxes.get(i);
+                        if (b == null || !b.isChecked()) continue;
+                        java.util.List<RadioStations.Station> next = RadioStations.save(list, -1, names.get(i), picked.get(i).url, picked.get(i).logo);
+                        if (next != null) { list = next; added++; }
+                    }
+                    s.setRadioStations(list);
+                    radioList(body, -2, added + " added.");
+                }));
+                body.addView(w.bigButton("Cancel", () -> radioList(body, -2, null)));
+            });
+        }).start();
     }
 
     private void radioPaste(final LinearLayout body) {

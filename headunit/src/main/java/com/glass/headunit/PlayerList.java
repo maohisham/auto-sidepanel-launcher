@@ -9,14 +9,14 @@ final class PlayerList {
 
     private PlayerList() { }
 
-    /** 0 Spotify, 1 YouTube Music, 2 Bitchord, 3 VRadio, or -1 for any other app. */
+    /** 0 the built-in Radio, 1 Spotify, 2 YouTube Music, 3 Bitchord, 4 VRadio, or -1 for any other app. */
     private static int rank(String pkg, String label) {
         String l = label == null ? "" : label.toLowerCase(Locale.ROOT);
-        if (pkg.equals("com.spotify.music")) return 0;
-        if (pkg.contains("youtube.music")) return 1;
-        if (l.contains("bitchord")) return 2;
-        if (pkg.equals(Proxy.VRADIO)) return 3;
-        if (pkg.equals(Proxy.OWN)) return 4;
+        if (pkg.equals(Proxy.OWN)) return 0;   // the built-in radio, first
+        if (pkg.equals("com.spotify.music")) return 1;
+        if (pkg.contains("youtube.music")) return 2;
+        if (l.contains("bitchord")) return 3;
+        if (pkg.equals(Proxy.VRADIO)) return 4;
         return -1;
     }
 
