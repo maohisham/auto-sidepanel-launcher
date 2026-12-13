@@ -101,6 +101,7 @@ final class DriveScreen extends LinearLayout {
 
     /** Rebuilds the contents from the current trip and the drive log. Call when opened, after a reset, and now and then while open. */
     void refresh() {
+        if (tripLog != null) { tripLog.refresh(); return; }   // the Drive page behind it is rebuilt when the log closes
         Context ctx = getContext();
         EcoScore trip = DriveTrip.trip();
         long now = System.currentTimeMillis();
@@ -339,7 +340,41 @@ final class DriveScreen extends LinearLayout {
             out.addView(chart, gap(8));
             out.addView(text("Dashed line: Good (75)", 12, false, dim), gap(2));
         }
+        if (p == WEEK) out.addView(tripLogRow(), gap(18));
         breakdown(why, s.zone, s.smooth, s.eff, s.idle, s.bonus, s.fuelL > 0);
+    }
+
+    /** The one way into the trip log: a row at the bottom of the Week page. */
+    private android.view.View tripLogRow() {
+        LinearLayout row = new LinearLayout(getContext());
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        int h = Glass.dp(getContext(), 14);
+        row.setPadding(h, 0, h, 0);
+        row.setMinimumHeight(Glass.dp(getContext(), 52));
+        row.setBackground(Glass.button(getContext(), dark, false, false, 16));
+        row.setClickable(true);
+        row.setContentDescription("Trip log for this week");
+        row.addView(text("Trip log for this week", 16, true, PanelStyle.fg(dark)), new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(text("›", 22, true, PanelStyle.accent(dark)));
+        row.setOnClickListener(x -> openTripLog());
+        return row;
+    }
+
+    private TripLogView tripLog;
+
+    private void openTripLog() {
+        if (tripLog != null) return;
+        tripLog = new TripLogView(getContext(), dark, textSize, mode, drives, this::closeTripLog);
+        for (int i = 0; i < getChildCount(); i++) getChildAt(i).setVisibility(GONE);
+        addView(tripLog, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+    }
+
+    private void closeTripLog() {
+        if (tripLog == null) return;
+        removeView(tripLog);
+        tripLog = null;
+        for (int i = 0; i < getChildCount(); i++) getChildAt(i).setVisibility(VISIBLE);
+        refresh();
     }
 
     private static int daysBetween(long from, long now, TimeZone tz) {
