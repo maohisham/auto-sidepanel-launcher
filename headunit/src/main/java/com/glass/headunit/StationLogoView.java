@@ -44,7 +44,7 @@ final class StationLogoView extends View {
         c.save();
         c.clipPath(clip);
         if (bitmap != null) {
-            paint.setColor(0xFFF1F3F5);
+            paint.setColor(0xFFFFFFFF);   // white behind the logo, so a transparent one looks the same as the rest
             c.drawRect(rect, paint);
             float inset = Math.min(w, h) * 0.12f;
             float bw = bitmap.getWidth(), bh = bitmap.getHeight();

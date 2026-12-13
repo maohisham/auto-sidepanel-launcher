@@ -287,11 +287,11 @@ public class RadioService extends Service {
     private void showLogo(final RadioStations.Station st) {
         art = null;
         if (st.logo.isEmpty()) { art = RadioLogos.glyph(); return; }
-        art = RadioLogos.cached(this, st.logo);
+        art = RadioLogos.onWhite(RadioLogos.cached(this, st.logo));
         if (art != null) return;
         RadioLogos.load(this, st.logo, b -> {
             if (player == null || index < 0 || list == null || index >= list.size() || !list.get(index).name.equals(st.name)) return;   // another station by now
-            art = b != null ? b : RadioLogos.glyph();
+            art = b != null ? RadioLogos.onWhite(b) : RadioLogos.glyph();
             if (!failing) publishMeta("");
         });
     }
