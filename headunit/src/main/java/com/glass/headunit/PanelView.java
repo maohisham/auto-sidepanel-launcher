@@ -128,7 +128,7 @@ final class PanelView extends LinearLayout {
             stationsPkg = now.pkg;
             stationsFor = playingTitle;   // a station that still has no chip (the row is full) does not pick the row again and again
         }
-        StringBuilder key = new StringBuilder(playingTitle).append('|').append(now.playing).append('|').append(arranging).append(arrangePick).append(getResources().getConfiguration().screenWidthDp).append('|').append(dark).append('|').append(PanelStyle.accent(dark));
+        StringBuilder key = new StringBuilder(playingTitle).append('|').append(now.title).append('|').append(now.artist).append('|').append(now.playing).append('|').append(arranging).append(arrangePick).append(getResources().getConfiguration().screenWidthDp).append('|').append(dark).append('|').append(PanelStyle.accent(dark));
         for (Pin p : stations) key.append('|').append(p.name);
         if (own) { Settings cs = Settings.of(getContext()); key.append("|g").append(cs.radioTileSize()).append(cs.radioShowNames()).append(cs.radioHeroCard()).append(cs.radioPanelHidden()); }
         if (own) for (RadioStations.Station st : Settings.of(getContext()).radioStations()) key.append('|').append(st.name).append('=').append(st.logo);
@@ -176,7 +176,9 @@ final class PanelView extends LinearLayout {
         if (hero) {
             RadioStations.Station hs = list.get(playingAt);
             heroLogo.set(hs.name, hs.logo);
-            heroName.setText(hs.name);
+            String[] bar = RadioText.barLines(hs.name, now.title, now.artist, hs.name);   // the song is the main line, the station is small under it
+            heroName.setText(bar[0]);
+            heroLabel.setText(bar[1].isEmpty() ? "Now playing" : "LIVE \u00b7 " + bar[1]);
             heroName.setTextColor(PanelStyle.fg(dark));
             heroLabel.setTextColor(accent);
             heroEq.setColor(accent);
@@ -890,6 +892,9 @@ final class PanelView extends LinearLayout {
         heroLabel = text(13, true, accent);
         heroLabel.setText("Now playing");
         heroLabel.setPadding(0, 0, dp(8), 0);
+        heroLabel.setSingleLine();
+        heroLabel.setEllipsize(TextUtils.TruncateAt.END);
+        heroLabel.setMaxWidth(dp(HERO_DP - 60));   // a long station name leaves the equalizer its place
         heroEq = new EqualizerView(getContext(), accent);
         heroTag.addView(heroLabel);
         heroTag.addView(heroEq, new LayoutParams(dp(16), dp(14)));
