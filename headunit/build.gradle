@@ -14,8 +14,8 @@ android {
         applicationId 'com.glass.headunit'
         minSdk 31
         targetSdk 33
-        versionCode 69
-        versionName '0.10.46-headunit'
+        versionCode 70
+        versionName '0.10.47-headunit'
     }
 
     signingConfigs {
