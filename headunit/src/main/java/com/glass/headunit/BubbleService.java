@@ -45,8 +45,9 @@ public class BubbleService extends Service {
     private final android.os.Handler uiHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable panelFrontChanged = () -> uiHandler.post(this::sync);   // the panel came to the front or went away
     private PlayerPicker picker;
+    private int drawnLook = -1;   // the style (Flat, Frosted glass, ...) the bubbles were drawn in
     private Boolean drawnDark;   // the colours the bubbles were drawn in
-    private final Runnable themeCheck = () -> { if (ThemeRedraw.needed(drawnDark, isDark())) sync(); else uiHandler.postDelayed(this.themeCheck, 60_000); };
+    private final Runnable themeCheck = () -> { if (ThemeRedraw.needed(drawnDark, isDark()) || (drawnDark != null && drawnLook != Look.current)) sync(); else uiHandler.postDelayed(this.themeCheck, 60_000); };
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener pinsChanged =
             (prefs, key) -> { if (picker != null) picker.refresh(); };   // a playlist shared while the bubble's picker is open
     private AppsGrid appsGrid;
@@ -95,7 +96,7 @@ public class BubbleService extends Service {
         Settings s = Settings.of(this);
         if (count() == 0) startAnchor(s);
         boolean dark = isDark();
-        if (ThemeRedraw.needed(drawnDark, dark)) {
+        if (ThemeRedraw.needed(drawnDark, dark) || (drawnDark != null && drawnLook != Look.current)) {
             // the Sun theme switched: draw the bubbles again in the new colours (any open picker keeps its own)
             Spike.log("bubbles: redrawn " + (dark ? "dark" : "light"));
             if (mediaBubble != null) { remove(mediaBubble); mediaBubble = null; }
@@ -103,6 +104,7 @@ public class BubbleService extends Service {
             if (backBubble != null) { remove(backBubble); backBubble = null; }
         }
         drawnDark = dark;
+        drawnLook = Look.current;
         uiHandler.removeCallbacks(themeCheck);
         uiHandler.postDelayed(themeCheck, 60_000);   // the Sun theme can switch while the panel isn't in front
 

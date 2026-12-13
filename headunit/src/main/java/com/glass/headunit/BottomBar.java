@@ -54,12 +54,15 @@ final class BottomBar extends LinearLayout {
     }
 
     /** New colours or a new panel width; nothing is redrawn when they are the same as before. */
+    private int look = -1;   // the style the bar was drawn in
+
     void setStyle(boolean dark, int accent, int panelWidthDp, boolean compact) {
-        if (dark == this.dark && accent == this.accent && panelWidthDp == widthDp && compact == this.compact) return;
+        if (dark == this.dark && accent == this.accent && panelWidthDp == widthDp && compact == this.compact && look == Look.current) return;
         this.dark = dark;
         this.accent = accent;
         this.widthDp = panelWidthDp;
         this.compact = compact;
+        this.look = Look.current;
         apply();
     }
 

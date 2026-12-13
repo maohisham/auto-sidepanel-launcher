@@ -35,6 +35,7 @@ final class PanelView extends LinearLayout {
     private int textSize = 1;
     private int lyricsSize = -1;   // -1 follows textSize
     private boolean dark = true;
+    private int look = -1;   // the style (Flat, Frosted glass, ...) the views were built in: a new one rebuilds them too
     private Controls controls;
     private Runnable onPlayer, onPrayer, onDrive, onWeather, onSwitchMap;
     private boolean scoreEnabled = true;
@@ -380,11 +381,12 @@ final class PanelView extends LinearLayout {
     void setStyle(PanelMode m, int textSize, int lyricsSize, boolean dark) {
         // a new width only matters when it moves the speed and Score chip to or from their own row
         int[] fit = scoreEnabled ? TopRowFit.fit(getResources().getConfiguration().screenWidthDp, builtIcons, m == PanelMode.COMPACT ? 12 : 20) : new int[]{44, 12, 0};
-        if (m == mode && textSize == this.textSize && lyricsSize == this.lyricsSize && dark == this.dark && java.util.Arrays.equals(fit, builtFit)) return;
+        if (m == mode && textSize == this.textSize && lyricsSize == this.lyricsSize && dark == this.dark && look == Look.current && java.util.Arrays.equals(fit, builtFit)) return;
         this.mode = m;
         this.textSize = textSize;
         this.lyricsSize = lyricsSize;
         this.dark = dark;
+        this.look = Look.current;
         build();
     }
 
