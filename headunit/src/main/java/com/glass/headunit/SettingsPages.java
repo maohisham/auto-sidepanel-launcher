@@ -486,7 +486,12 @@ final class SettingsPages {
             Spike.log("settings: theme " + i + ", restyling the page");
             a.recreate();
         }));
-        box.addView(w.list("Style", new String[]{"Flat", "Frosted glass", "OLED", "Opaque glass", "Liquid glass"}, s.style(), i -> {
+        // shown as Flat, OLED, Frosted, Opaque, Liquid; the saved values stay as they were (Look's constants)
+        final int[] styleOrder = {Look.FLAT, Look.OLED, Look.FROSTED, Look.OPAQUE, Look.LIQUID};
+        int styleShown = 0;
+        for (int k = 0; k < styleOrder.length; k++) if (styleOrder[k] == s.style()) styleShown = k;
+        box.addView(w.list("Style", new String[]{"Flat", "OLED", "Frosted glass", "Opaque glass", "Liquid glass"}, styleShown, pos -> {
+            int i = styleOrder[Math.max(0, Math.min(styleOrder.length - 1, pos))];
             if (i == s.style()) return;
             s.setStyle(i);
             Spike.log("settings: style " + i + ", restyling the page");
