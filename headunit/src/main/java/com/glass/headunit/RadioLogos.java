@@ -165,4 +165,21 @@ final class RadioLogos {
         glyph = b;
         return b;
     }
+
+    /** The logo on a white rounded square with a little room round it (for the media session's picture), so a transparent logo is not left on a dark ground. */
+    static Bitmap onWhite(Bitmap logo) {
+        if (logo == null) return null;
+        int side = 256;
+        Bitmap out = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(out);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(0xFFFFFFFF);
+        c.drawRoundRect(new RectF(0, 0, side, side), side * 0.25f, side * 0.25f, p);
+        float inset = side * 0.12f;
+        float scale = Math.min((side - 2 * inset) / logo.getWidth(), (side - 2 * inset) / logo.getHeight());
+        float dw = logo.getWidth() * scale, dh = logo.getHeight() * scale;
+        p.setFilterBitmap(true);
+        c.drawBitmap(logo, null, new RectF((side - dw) / 2f, (side - dh) / 2f, (side + dw) / 2f, (side + dh) / 2f), p);
+        return out;
+    }
 }

@@ -157,17 +157,10 @@ final class SettingsPages {
         }
     }
 
-    /** The station's logo as a small rounded picture: the radio symbol first, then the logo once it is on the unit. */
+    /** The station's logo as a small rounded picture on white (or its coloured initials when it has none). */
     private View radioLogo(RadioStations.Station st) {
-        final android.widget.ImageView iv = new android.widget.ImageView(a);
-        iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-        iv.setOutlineProvider(new android.view.ViewOutlineProvider() {
-            @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), w.dp(8)); }
-        });
-        iv.setClipToOutline(true);
-        android.graphics.Bitmap have = RadioLogos.cached(a, st.logo);
-        iv.setImageBitmap(have != null ? have : RadioLogos.glyph());
-        if (have == null && !st.logo.isEmpty()) RadioLogos.load(a, st.logo, b -> { if (b != null) iv.setImageBitmap(b); });
+        StationLogoView iv = new StationLogoView(a);
+        iv.set(st.name, st.logo);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w.dp(44), w.dp(44));
         lp.rightMargin = w.dp(12);
         iv.setLayoutParams(lp);
@@ -293,9 +286,8 @@ final class SettingsPages {
                     LinearLayout row = new LinearLayout(a);
                     row.setGravity(android.view.Gravity.CENTER_VERTICAL);
                     row.setMinimumHeight(w.dp(72));
-                    android.widget.ImageView iv = new android.widget.ImageView(a);
-                    iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-                    RadioLogos.show(iv, a, c.logo);
+                    StationLogoView iv = new StationLogoView(a);
+                    iv.set(c.name, c.logo);
                     LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(w.dp(56), w.dp(56));
                     ilp.rightMargin = w.dp(12);
                     row.addView(iv, ilp);
@@ -328,13 +320,8 @@ final class SettingsPages {
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
         row.setMinimumHeight(w.dp(64));
         if (box != null) row.addView(box);
-        final android.widget.ImageView iv = new android.widget.ImageView(a);
-        iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-        iv.setOutlineProvider(new android.view.ViewOutlineProvider() {
-            @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), w.dp(8)); }
-        });
-        iv.setClipToOutline(true);
-        RadioLogos.show(iv, a, c.logo);
+        final StationLogoView iv = new StationLogoView(a);
+        iv.set(c.name, c.logo);
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(w.dp(44), w.dp(44));
         ilp.rightMargin = w.dp(12);
         row.addView(iv, ilp);
