@@ -163,7 +163,9 @@ final class Updater {
         Uri uri = androidx.core.content.FileProvider.getUriForFile(a, a.getPackageName() + AUTHORITY_SUFFIX, f);
         Intent i = new Intent(Intent.ACTION_VIEW)
                 .setDataAndType(uri, "application/vnd.android.package-archive")
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        // CLEAR_TASK: start the installer fresh. Without it, an installer task left open from an earlier update can come
+        // back showing its old "App installed" screen instead of the new install prompt.
         status = "Downloaded " + sp.getString("version", "") + ", not installed yet. Tap Install on Android's screen. If it closes, tap Install here again.";
         sp.edit().putBoolean("installing", true).apply();   // the panel opens again by itself after this install
         Spike.log("update: opening the installer");
