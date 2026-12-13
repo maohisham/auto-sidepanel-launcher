@@ -68,6 +68,7 @@ public class RadioService extends Service {
     private boolean failing;        // a stream dropped and retries are running or have been given up on
     private int attempt;
     private long bufferingSince;
+    private static String str(CharSequence c) { return c == null ? "" : c.toString().trim(); }
     private String songTitle = "", songArtist = "";   // the stream's own text (ICY or ID3), when it has some
     private android.graphics.Bitmap art;               // the station's logo, or the radio symbol
 
@@ -109,11 +110,15 @@ public class RadioService extends Service {
                 scheduleRetry();
             }
             @Override public void onMediaMetadataChanged(androidx.media3.common.MediaMetadata m) {
-                String t = m.title == null ? "" : m.title.toString().trim(), a = m.artist == null ? "" : m.artist.toString().trim();
-                if (t.equalsIgnoreCase(stationName())) t = "";     // the title the station was given is not song text
-                if (a.equalsIgnoreCase(stationName())) a = "";
-                if (t.isEmpty()) { t = a; a = ""; }
-                if (!t.equals(songTitle) || !a.equals(songArtist)) { songTitle = t; songArtist = a; if (!failing) publishMeta(""); }
+                // ICY sends "Artist - Title" in one field, ID3 and HLS send them apart; subtitle and description are the last resort
+                String[] at = StreamText.fromFields(stationName(), str(m.artist), str(m.title), str(m.subtitle), str(m.description));
+                String a = at[0], t = at[1];
+                if (t.isEmpty()) { t = a; a = ""; }   // an artist alone is shown as the text
+                if (!t.equals(songTitle) || !a.equals(songArtist)) {
+                    songTitle = t; songArtist = a;
+                    Spike.log("radio: song text artist=\"" + a + "\" title=\"" + t + "\" (fields: " + str(m.artist) + " | " + str(m.title) + " | " + str(m.subtitle) + " | " + str(m.description) + ")");
+                    if (!failing) publishMeta("");
+                }
             }
         });
 

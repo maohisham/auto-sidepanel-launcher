@@ -18,4 +18,13 @@ final class RadioText {
         if (!a.isEmpty() && !a.equalsIgnoreCase(s) && !a.equalsIgnoreCase(t)) info.append(info.length() > 0 ? "\n" : "").append(a);
         return new String[]{s, info.toString()};
     }
+
+    /** The built-in radio's one line under the name: "Artist - Title" (or whichever the stream sent). Empty when it is only the station again. */
+    static String oneLine(String station, String title, String artist) {
+        String s = station == null ? "" : station.trim();
+        String t = title == null ? "" : title.trim(), a = artist == null ? "" : artist.trim();
+        if (t.equalsIgnoreCase(s)) t = "";
+        if (a.equalsIgnoreCase(s)) a = "";
+        return StreamText.line(a, t);
+    }
 }
