@@ -20,6 +20,7 @@ final class AutoPlay {
     private static final Handler H = new Handler(Looper.getMainLooper());
     private static final long CHECK_MS = 8_000;
     private static boolean pending, attempted;
+    private static int busyTries;
     private static long screenOffAt;   // elapsedRealtime when the screen went off, 0 while it is on
     private static long lastAliveAt;   // elapsedRealtime of the last tick: a suspend that sends no screen-off leaves a gap here
     private static final long TICK_MS = 30_000;
@@ -62,6 +63,7 @@ final class AutoPlay {
     /** Allows one more try (a new start) and schedules it. */
     static synchronized void rearm(Context ctx, String from) {
         attempted = false;
+        busyTries = 0;
         schedule(ctx, 6_000, from);
     }
 
@@ -72,6 +74,7 @@ final class AutoPlay {
         if (pending || attempted) return;
         pending = true;
         final Context app = ctx.getApplicationContext();
+        if (busyTries == 0) delayMs = Settings.of(app).autoPlayDelaySec() * 1000L;   // the callers' own numbers are only a minimum idea; Setup decides
         Spike.log("auto-play: will check in " + delayMs / 1000 + " s (" + from + ")");
         H.postDelayed(() -> run(app), delayMs);
     }
@@ -83,6 +86,19 @@ final class AutoPlay {
         boolean installed = false;
         try { installed = !pkg.isEmpty() && app.getPackageManager().getApplicationInfo(pkg, 0).enabled; } catch (Exception ignored) { }
         boolean playing = playingNow(app);
+        AudioManager am0 = app.getSystemService(AudioManager.class);
+        if (am0 != null && !playing && s.autoPlayLast() && AutoPlayPolicy.busy(am0.getMode(), am0.isMusicActive())) {
+            synchronized (AutoPlay.class) {
+                if (busyTries < AutoPlayPolicy.MAX_BUSY_RETRIES) {
+                    busyTries++; attempted = false;
+                    Spike.log("auto-play: a call or other sound is going, will look again (" + busyTries + ")");
+                    schedule(app, AutoPlayPolicy.BUSY_RETRY_MS, "busy");
+                    return;
+                }
+            }
+            Spike.log("auto-play: still a call or other sound, giving up for this start");
+            return;
+        }
         if (!AutoPlayPolicy.shouldStart(s.autoPlayLast(), pkg, installed, playing, false)) {
             Spike.log("auto-play: not starting (setting " + (s.autoPlayLast() ? "on" : "off") + ", last player '" + pkg
                     + "', installed " + installed + ", playing " + playing + ", " + SystemClock.elapsedRealtime() / 1000 + " s since start-up)");
@@ -97,7 +113,10 @@ final class AutoPlay {
     private static void nudge(Context app, String pkg) {
         if (playingNow(app)) { Spike.log("auto-play: playing"); return; }
         MediaController c = Proxy.find(app, pkg);
-        if (c != null) {
+        if (c == null && Proxy.OWN.equals(pkg)) {
+            RadioService.play(app, null);   // the first start may have been refused while the app was in the background; try again
+            Spike.log("auto-play: the radio had not started, asked it again");
+        } else if (c != null) {
             c.getTransportControls().play();
             Spike.log("auto-play: " + pkg + " was not playing yet, pressed Play again");
         } else {

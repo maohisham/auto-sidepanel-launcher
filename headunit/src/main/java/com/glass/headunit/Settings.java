@@ -73,6 +73,9 @@ final class Settings {
     void setAutoPlayLast(boolean v) { sp.edit().putBoolean("autoPlayLast", v).apply(); }
 
     /** The package of the last player that was actually playing, or empty. */
+    /** Seconds to wait after the unit starts or wakes before the last player is resumed. */
+    int autoPlayDelaySec() { return AutoPlayPolicy.cleanDelaySec(sp.getInt("autoPlayDelaySec", AutoPlayPolicy.DEFAULT_DELAY_SEC)); }
+    void setAutoPlayDelaySec(int v) { sp.edit().putInt("autoPlayDelaySec", AutoPlayPolicy.cleanDelaySec(v)).apply(); }
     String lastPlayer() { return sp.getString("lastPlayer", ""); }
     void setLastPlayer(String pkg) { sp.edit().putString("lastPlayer", pkg == null ? "" : pkg).apply(); }
 
