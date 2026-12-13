@@ -17,13 +17,18 @@ final class RadioBrowser {
 
     private static final String[] MIRRORS = {"https://de1.api.radio-browser.info", "https://at1.api.radio-browser.info", "https://nl1.api.radio-browser.info"};
 
+    static final int PAGE = 40;
+
     private RadioBrowser() { }
 
     /** Stations whose name contains these words, most listened first; malaysiaOnly narrows it to that country. Throws when no mirror answers. */
-    static List<RadioPick.Cand> search(String name, boolean malaysiaOnly) throws IOException {
+    static List<RadioPick.Cand> search(String name, boolean malaysiaOnly) throws IOException { return search(name, malaysiaOnly, 0); }
+
+    /** The same, starting at the given place in the list (a page is 40 stations), for "load more". */
+    static List<RadioPick.Cand> search(String name, boolean malaysiaOnly, int offset) throws IOException {
         String path;
         try {
-            path = "/json/stations/search?name=" + URLEncoder.encode(name.trim(), "UTF-8") + "&hidebroken=true&limit=40&order=clickcount&reverse=true"
+            path = "/json/stations/search?name=" + URLEncoder.encode(name.trim(), "UTF-8") + "&hidebroken=true&limit=" + PAGE + "&offset=" + Math.max(0, offset) + "&order=clickcount&reverse=true"
                     + (malaysiaOnly ? "&countrycode=MY" : "");
         } catch (java.io.UnsupportedEncodingException e) { throw new IOException(e); }
         IOException last = null;

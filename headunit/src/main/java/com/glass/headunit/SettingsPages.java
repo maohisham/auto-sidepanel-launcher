@@ -240,24 +240,33 @@ final class SettingsPages {
         body.addView(w.bigButton("Done", () -> radioList(body, -2, null)));
     }
 
-    /** Looks the station's name up in the directory and lists the logos found; tap Use on one to fill the logo address. Needs a signal. */
+    /** Looks the station's name up in the directory (Malaysian stations first, the world after) and lists the logos found; tap Use on one to fill the logo address, or Load more. Needs a signal. */
     private void radioLogoPicker(final LinearLayout box, final TextView msg, final String name, final EditText logoField) {
         final String q = RadioStations.cleanName(name);
         box.removeAllViews();
         if (q.isEmpty()) { msg.setText("Type the station's name first."); return; }
         msg.setText("Looking for logos for \u201c" + q + "\u201d…");
+        final RadioLogoSearch search = new RadioLogoSearch(q);
+        loadLogos(box, msg, q, logoField, search, 0);
+    }
+
+    /** Fetches the next logos in the background and adds them under the ones shown; shown is how many there are already. */
+    private void loadLogos(final LinearLayout box, final TextView msg, final String q, final EditText logoField, final RadioLogoSearch search, final int shown) {
         new Thread(() -> {
             java.util.List<RadioPick.Cand> found = null;
             String err = null;
-            try { found = RadioPick.logos(q, RadioBrowser.search(q, false), 12); }
+            try { found = search.next((my, off) -> RadioBrowser.search(q, my, off), 12); }
             catch (Exception e) { err = "Could not reach the radio directory. Check the signal."; }
             final java.util.List<RadioPick.Cand> list = found;
             final String error = err;
             h.post(() -> {
                 if (!box.isAttachedToWindow()) return;
                 if (error != null) { msg.setText(error); return; }
-                if (list.isEmpty()) { msg.setText("No logos found for \u201c" + q + "\u201d. Try a shorter name, or paste a link."); return; }
-                msg.setText(list.size() + " logos found. Tap Use on the one you want, then Save.");
+                View old = box.findViewWithTag("more");
+                if (old != null) box.removeView(old);
+                if (list.isEmpty() && shown == 0) { msg.setText("No logos found for \u201c" + q + "\u201d. Try a shorter name, or paste a link."); return; }
+                int total = shown + list.size();
+                msg.setText(total + " logos so far" + (search.inMalaysia() ? " (Malaysia first)" : search.exhausted() ? "" : " (worldwide)") + ". Tap Use on the one you want, then Save.");
                 for (final RadioPick.Cand c : list) {
                     LinearLayout row = new LinearLayout(a);
                     row.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -279,6 +288,13 @@ final class SettingsPages {
                         msg.setText("Logo chosen. Tap Save to keep it.");
                     }));
                     box.addView(row);
+                }
+                if (!search.exhausted()) {
+                    View more = w.bigButton("Load more logos", () -> { msg.setText("Loading more…"); loadLogos(box, msg, q, logoField, search, total); });
+                    more.setTag("more");
+                    box.addView(more);
+                } else if (list.isEmpty()) {
+                    msg.setText("That is all the directory has for \u201c" + q + "\u201d (" + shown + " logos). Try a shorter name, or paste a link.");
                 }
             });
         }).start();
