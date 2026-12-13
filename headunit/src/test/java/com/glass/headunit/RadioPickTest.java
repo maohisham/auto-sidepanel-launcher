@@ -87,9 +87,9 @@ public class RadioPickTest {
 
     @Test
     public void suggestionsSkipWhatIsAlreadyInTheList() {
-        List<RadioStations.Station> have = RadioStations.parse(RadioStations.DEFAULT_TEXT);   // Kool 101 and Fly FM
+        List<RadioStations.Station> have = RadioStations.parse(RadioStations.DEFAULT_TEXT);   // Kool 101, Fly FM and Zayan FM
         List<String> m = RadioSuggest.missing(have);
-        assertEquals(RadioSuggest.NAMES.size() - 2, m.size());
+        assertEquals(RadioSuggest.NAMES.size() - 3, m.size());
         assertTrue(!m.contains("Kool 101") && !m.contains("FLY FM") && m.contains("BFM 89.9"));
     }
 
