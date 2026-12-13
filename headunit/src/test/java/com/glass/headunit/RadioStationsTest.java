@@ -1,0 +1,99 @@
+package com.glass.headunit;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.util.List;
+import org.junit.Test;
+
+public class RadioStationsTest {
+
+    private static final String KOOL = "https://stream.rcs.revma.com/3930238mtd3vv/hls.m3u8";
+
+    @Test
+    public void theDefaultListHasKoolAndFly() {
+        List<RadioStations.Station> l = RadioStations.parse(RadioStations.DEFAULT_TEXT);
+        assertEquals(2, l.size());
+        assertEquals("Kool 101", l.get(0).name);
+        assertEquals(KOOL, l.get(0).url);
+        assertEquals("Fly FM", l.get(1).name);
+    }
+
+    @Test
+    public void musicAssistantWrapperIsTakenOff() {
+        assertEquals(KOOL, RadioStations.cleanUrl("builtin--sVgXfzEJ://radio/" + KOOL));
+        assertEquals(KOOL, RadioStations.cleanUrl("  " + KOOL + " \n"));
+    }
+
+    @Test
+    public void onlyHttpAndHttpsAddressesCount() {
+        assertEquals("", RadioStations.cleanUrl("ftp://x.com/a"));
+        assertEquals("", RadioStations.cleanUrl("https://"));
+        assertEquals("", RadioStations.cleanUrl("https:///a"));
+        assertEquals("", RadioStations.cleanUrl("not a url"));
+        assertEquals("", RadioStations.cleanUrl(null));
+        assertEquals("http://a.example:8000/live", RadioStations.cleanUrl("http://a.example:8000/live"));
+    }
+
+    @Test
+    public void badLinesAndRepeatedNamesAreSkipped() {
+        List<RadioStations.Station> l = RadioStations.parse("No bar here\n | " + KOOL + "\nA | nope\nA | " + KOOL + "\na | " + KOOL + "\n");
+        assertEquals(1, l.size());
+        assertEquals("A", l.get(0).name);
+    }
+
+    @Test
+    public void serializeAndParseRoundTrip() {
+        List<RadioStations.Station> l = RadioStations.parse(RadioStations.DEFAULT_TEXT);
+        assertEquals(l, RadioStations.parse(RadioStations.serialize(l)));
+    }
+
+    @Test
+    public void nameKeepsToOneLineWithoutTheSeparator() {
+        assertEquals("Hot FM 2", RadioStations.cleanName("  Hot | FM\n 2 "));
+        assertEquals(40, RadioStations.cleanName("12345678901234567890123456789012345678901234567890").length());
+    }
+
+    @Test
+    public void saveAddsReplacesAndRefusesDuplicates() {
+        List<RadioStations.Station> l = RadioStations.parse(RadioStations.DEFAULT_TEXT);
+        List<RadioStations.Station> added = RadioStations.save(l, -1, "Hot FM", KOOL);
+        assertEquals(3, added.size());
+        assertEquals("Hot FM", added.get(2).name);
+        assertNull(RadioStations.save(l, -1, "kool 101", KOOL));          // already there
+        assertNull(RadioStations.save(l, 1, "Kool 101", KOOL));           // another station has it
+        List<RadioStations.Station> same = RadioStations.save(l, 0, "Kool 101", "http://x.example/a");   // keeps its own name
+        assertEquals("http://x.example/a", same.get(0).url);
+        assertNull(RadioStations.save(l, -1, "", KOOL));
+        assertNull(RadioStations.save(l, -1, "X", "bad"));
+        assertEquals(2, l.size());                                          // the old list is never changed
+    }
+
+    @Test
+    public void moveStopsAtTheEnds() {
+        List<RadioStations.Station> l = RadioStations.parse(RadioStations.DEFAULT_TEXT);
+        assertEquals("Fly FM", RadioStations.move(l, 1, -1).get(0).name);
+        assertEquals(l, RadioStations.move(l, 0, -1));
+        assertEquals(l, RadioStations.move(l, 1, 1));
+    }
+
+    @Test
+    public void removeAndAddAll() {
+        List<RadioStations.Station> l = RadioStations.parse(RadioStations.DEFAULT_TEXT);
+        assertEquals(1, RadioStations.remove(l, 0).size());
+        assertEquals(2, RadioStations.remove(l, 9).size());
+        List<RadioStations.Station> more = RadioStations.addAll(l, "Kool 101 | " + KOOL + "\nHot FM | http://h.example/s\njunk");
+        assertEquals(3, more.size());
+        assertTrue(RadioStations.indexOf(more, "hot fm") == 2);
+    }
+
+    @Test
+    public void listIsCapped() {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 60; i++) sb.append("S").append(i).append(" | http://h.example/").append(i).append("\n");
+        List<RadioStations.Station> l = RadioStations.parse(sb.toString());
+        assertEquals(RadioStations.MAX, l.size());
+        assertNull(RadioStations.save(l, -1, "One more", KOOL));
+    }
+}
