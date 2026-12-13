@@ -82,17 +82,40 @@ final class SettingsPages {
 
     // ---- Music ----
 
+    private LinearLayout gridBody;
+
     private void music(LinearLayout box) {
         box.addView(w.switchRow("Swipe to change track", "Left or right on the song", s.swipeTrack(), s::setSwipeTrack));
         box.addView(w.switchRow("Auto-play the last player", "When the unit starts or wakes up", s.autoPlayLast(), s::setAutoPlayLast));
         box.addView(w.switchRow("Built-in radio", "Offers \u201cRadio\u201d in the player list, with your stations below", s.builtInRadio(), s::setBuiltInRadio));
         final LinearLayout body = fold(box, "radio", "Radio stations", false);
         radioList(body, -2, null);
+        gridBody = fold(box, "radiogrid", "Radio grid", false);
+        radioGrid(gridBody);
+    }
+
+    /** How the stations look on the Music tab: tile size, names, the playing-station card, and which stations show. */
+    private void radioGrid(final LinearLayout body) {
+        body.removeAllViews();
+        body.addView(w.note("How the built-in radio looks on the Music tab. Changes show at once. You can also hold a station there to arrange them and change the size."));
+        String[] sizes = {"Auto", "Small", "Medium", "Large"};
+        String[] keys = {RadioGridLook.AUTO, RadioGridLook.SMALL, RadioGridLook.MEDIUM, RadioGridLook.LARGE};
+        int cur = 0;
+        for (int i = 0; i < keys.length; i++) if (keys[i].equals(s.radioTileSize())) cur = i;
+        body.addView(w.segments("Tile size", sizes, cur, i -> s.setRadioTileSize(keys[i])));
+        body.addView(w.switchRow("Show station names", "Under each picture", s.radioShowNames(), s::setRadioShowNames));
+        body.addView(w.switchRow("Playing-station card", "A big card for the station that plays, on a wide panel", s.radioHeroCard(), s::setRadioHeroCard));
+        body.addView(w.note("Stations on the Music tab"));
+        for (final RadioStations.Station st : s.radioStations()) {
+            boolean shown = !RadioGridLook.isHidden(s.radioPanelHidden(), st.name);
+            body.addView(w.switchRow(st.name, null, shown, on -> s.setRadioPanelHidden(RadioGridLook.withShown(s.radioPanelHidden(), st.name, on))));
+        }
     }
 
     /** What the radio editor is doing: -2 nothing open, -1 adding a station, 0 and up editing that station. */
     private void radioList(final LinearLayout body, final int editing, final String note) {
         body.removeAllViews();
+        if (gridBody != null) radioGrid(gridBody);   // the list may have changed
         final java.util.List<RadioStations.Station> list = s.radioStations();
         body.addView(w.note("Your own stations, for the built-in radio. The address is the stream link (http or https; .mp3, .aac or .m3u8). "
                 + "Play tries a station now; the line below says what happened."));
