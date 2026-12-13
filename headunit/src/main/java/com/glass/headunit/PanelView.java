@@ -63,7 +63,7 @@ final class PanelView extends LinearLayout {
     private TextView radioTitle, radioInfo, radioPlayer;
     private LinearLayout ownBar;   // the built-in radio's bottom row: picture, station name, song text, controls
     private CoverView ownCover;
-    private TextView ownTitle, ownInfo;
+    private TextView ownTitle, ownInfo, ownLive, ownLiveDot;
     private MaxHeightScrollView headerScroll;
     private TextView weatherTemp, weatherPlace, prayerText, title, artist, bigText, header, elapsedText, durationText, idleNote;
     private IconView shuffleBtn, repeatBtn, prevBtn, mainBtn, nextBtn;
@@ -293,13 +293,15 @@ final class PanelView extends LinearLayout {
 
     /** The live dot pulses only while the radio view shows, and always on the dot that exists now (a rebuild makes a new one). */
     private void updatePulse(boolean on) {
-        if (!on || liveDot == null || getWindowToken() == null) {
+        // the dot that shows: the built-in radio's bottom row has its own, VRadio's sits on the station card
+        TextView dot = now != null && Proxy.OWN.equals(now.pkg) ? ownLiveDot : liveDot;
+        if (!on || dot == null || getWindowToken() == null) {
             if (livePulse != null) { livePulse.cancel(); livePulse = null; }
             return;
         }
-        if (livePulse != null && livePulse.getTarget() == liveDot) return;
+        if (livePulse != null && livePulse.getTarget() == dot) return;
         if (livePulse != null) livePulse.cancel();
-        livePulse = android.animation.ObjectAnimator.ofFloat(liveDot, "alpha", 1f, 0.25f);
+        livePulse = android.animation.ObjectAnimator.ofFloat(dot, "alpha", 1f, 0.25f);
         livePulse.setDuration(700);
         livePulse.setRepeatMode(android.animation.ValueAnimator.REVERSE);
         livePulse.setRepeatCount(android.animation.ValueAnimator.INFINITE);
@@ -855,7 +857,20 @@ final class PanelView extends LinearLayout {
         ownInfo.setSingleLine();
         ownInfo.setEllipsize(TextUtils.TruncateAt.END);
         ownWords.addView(ownTitle);
-        ownWords.addView(ownInfo);
+        // the same live mark as VRadio: a red dot that pulses and an accent "LIVE", then the song text
+        LinearLayout ownLiveRow = new LinearLayout(getContext());
+        ownLiveRow.setOrientation(HORIZONTAL);
+        ownLiveRow.setGravity(Gravity.CENTER_VERTICAL);
+        ownLiveDot = text(13, true, 0xFFFF5252);
+        ownLiveDot.setText("●");
+        ownLiveDot.setPadding(0, 0, dp(6), 0);
+        ownLive = text(13, true, accent);
+        ownLive.setText("LIVE");
+        ownLive.setPadding(0, 0, dp(10), 0);
+        ownLiveRow.addView(ownLiveDot);
+        ownLiveRow.addView(ownLive);
+        ownLiveRow.addView(ownInfo, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+        ownWords.addView(ownLiveRow);
         LayoutParams owl = new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
         owl.leftMargin = dp(10);
         ownBar.addView(ownWords, owl);
@@ -1091,7 +1106,7 @@ final class PanelView extends LinearLayout {
         }
         PanelStyle.setCoverAccent(dominant);
         int a = accent();
-        for (TextView t : new TextView[]{prayerText, masjidChip, breakRow, radioPlayer}) if (t != null) t.setTextColor(a);
+        for (TextView t : new TextView[]{prayerText, masjidChip, breakRow, radioPlayer, ownLive}) if (t != null) t.setTextColor(a);
         for (IconView v : new IconView[]{mainBtn, shuffleBtn, repeatBtn, prevBtn, nextBtn}) if (v != null) v.refresh();
         if (mediaBar != null) mediaBar.invalidate();
     }
@@ -1145,7 +1160,7 @@ final class PanelView extends LinearLayout {
             if (own) {
                 ownCover.setCover(now.cover);
                 ownTitle.setText(words[0].isEmpty() ? now.playerLabel : words[0]);
-                ownInfo.setText(words[1].isEmpty() ? "● LIVE" : words[1] + "  ● LIVE");
+                ownInfo.setText(words[1]);
             }
             bindStations();
         }
