@@ -38,6 +38,8 @@ final class AppsGrid extends LinearLayout {
     private IconView settingsBtn;
     private Runnable onSettings;
     private boolean searching;
+    private final LinearLayout recentRow;
+    private int recentCols;
 
     /** One shortcut tile: the map app or Android Auto. */
     static final class Shortcut {
@@ -114,6 +116,13 @@ final class AppsGrid extends LinearLayout {
         el.topMargin = Glass.dp(ctx, 14);
         addView(empty, el);
 
+        recentRow = new LinearLayout(ctx);
+        recentRow.setOrientation(HORIZONTAL);
+        recentRow.setVisibility(GONE);
+        LayoutParams rl = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+        rl.topMargin = Glass.dp(ctx, 10);
+        addView(recentRow, rl);
+
         GridView grid = new GridView(ctx);
         grid.setNumColumns(GridView.AUTO_FIT);
         grid.setColumnWidth(Glass.dp(ctx, 92));
@@ -140,12 +149,35 @@ final class AppsGrid extends LinearLayout {
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
             @Override public void afterTextChanged(Editable s) {
                 searching = s.length() > 0;
+                showRecent();
                 shown.clear();
                 shown.addAll(AppFilter.filter(all, s.toString()));
                 empty.setVisibility(shown.isEmpty() ? VISIBLE : GONE);
                 adapter.notifyDataSetChanged();
             }
         });
+    }
+
+    @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        int cols = Math.max(1, Math.min(8, (w - getPaddingLeft() - getPaddingRight()) / Glass.dp(ctx, 92)));
+        if (cols != recentCols) { recentCols = cols; rebuildRecent(); }
+    }
+
+    private void rebuildRecent() {
+        recentRow.removeAllViews();
+        List<String> pkgs = new ArrayList<>();
+        for (String[] a : all) pkgs.add(a[0]);
+        Map<String, String[]> byPkg = new HashMap<>();
+        for (String[] a : all) byPkg.put(a[0], a);
+        for (String pkg : FrequentApps.top(ctx, pkgs, recentCols)) {
+            recentRow.addView(cell(byPkg.get(pkg)), new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+        }
+        showRecent();
+    }
+
+    private void showRecent() {
+        recentRow.setVisibility(!searching && recentRow.getChildCount() > 0 ? VISIBLE : GONE);
     }
 
     private View cell(final String[] app) {
@@ -204,6 +236,7 @@ final class AppsGrid extends LinearLayout {
     }
 
     private void open(String[] app) {
+        FrequentApps.record(ctx, app[0]);
         int[] at = new int[2];
         getLocationOnScreen(at);
         OpenInPanel.request(ctx, app[0], app[1], new int[]{at[0], at[1], getWidth(), getHeight()});
