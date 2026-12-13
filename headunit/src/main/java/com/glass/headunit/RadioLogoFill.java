@@ -26,7 +26,8 @@ final class RadioLogoFill {
             for (String name : todo) {
                 synchronized (RadioLogoFill.class) { tried.add(name); }
                 try {
-                    String logo = pick(name, RadioBrowser.search(name, false));
+                    String logo = pick(name, RadioBrowser.search(name, true));   // Malaysian stations first,
+                    if (logo == null) logo = pick(name, RadioBrowser.search(name, false));   // then the world
                     if (logo == null) continue;
                     List<RadioStations.Station> now = s.radioStations();
                     List<RadioStations.Station> next = RadioStations.withLogo(now, name, logo);
