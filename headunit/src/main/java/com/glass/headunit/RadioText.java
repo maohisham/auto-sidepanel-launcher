@@ -27,4 +27,16 @@ final class RadioText {
         if (a.equalsIgnoreCase(s)) a = "";
         return StreamText.line(a, t);
     }
+
+    /**
+     * The built-in radio's bottom row: {top line, second line}. The song ("Artist - Title") goes on top and the station's name
+     * after the LIVE mark; with no song text the station's name is on top and the second line is empty. Never null.
+     */
+    static String[] barLines(String station, String title, String artist, String fallback) {
+        String s = station == null ? "" : station.trim();
+        String song = oneLine(station, title, artist);
+        if (s.isEmpty()) return new String[]{song.isEmpty() ? (fallback == null ? "" : fallback) : song, ""};
+        if (song.isEmpty()) return new String[]{s, ""};
+        return new String[]{song, s};
+    }
 }

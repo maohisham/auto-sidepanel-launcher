@@ -46,4 +46,11 @@ public class StreamTextTest {
         assertEquals("", RadioText.oneLine("Hot FM", "Hot FM", ""));
         assertEquals("Song", RadioText.oneLine(null, "Song", null));
     }
+    @Test public void barLinesPutTheSongOnTop() {
+        assertArrayEquals(new String[]{"Artist - Song", "Hot FM"}, RadioText.barLines("Hot FM", "Song", "Artist", "Radio"));
+        assertArrayEquals(new String[]{"Hot FM", ""}, RadioText.barLines("Hot FM", "Hot FM", "", "Radio"));
+        assertArrayEquals(new String[]{"Hot FM", ""}, RadioText.barLines("Hot FM", "", "", "Radio"));
+        assertArrayEquals(new String[]{"Radio", ""}, RadioText.barLines("", "", "", "Radio"));
+        assertArrayEquals(new String[]{"Song", ""}, RadioText.barLines(null, "Song", null, "Radio"));
+    }
 }

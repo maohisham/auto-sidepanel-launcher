@@ -920,7 +920,7 @@ final class PanelView extends LinearLayout {
         ownInfo.setSingleLine();
         ownInfo.setEllipsize(TextUtils.TruncateAt.END);
         ownWords.addView(ownTitle);
-        // the same live mark as VRadio: a red dot that pulses and an accent "LIVE", then the song text
+        // the same live mark as VRadio: a red dot that pulses and an accent "LIVE", then the station name
         LinearLayout ownLiveRow = new LinearLayout(getContext());
         ownLiveRow.setOrientation(HORIZONTAL);
         ownLiveRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -1222,8 +1222,9 @@ final class PanelView extends LinearLayout {
             ownBar.setVisibility(own ? VISIBLE : GONE);
             if (own) {
                 ownCover.setCover(now.cover);
-                ownTitle.setText(words[0].isEmpty() ? now.playerLabel : words[0]);
-                ownInfo.setText(RadioText.oneLine(now.station, now.title, now.artist));   // artist - title on one line
+                String[] bar = RadioText.barLines(now.station, now.title, now.artist, now.playerLabel);   // song on top, station by the LIVE mark
+                ownTitle.setText(bar[0]);
+                ownInfo.setText(bar[1]);
             }
             bindStations();
         }
