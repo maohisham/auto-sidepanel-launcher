@@ -58,6 +58,10 @@ final class PanelView extends LinearLayout {
     private LinearLayout radioBox, radioArea;
     private boolean shortPanel;   // the panel is under 600 dp tall: the compact player card
     private ScrollView radioScroll;
+    private LinearLayout radioMain, heroBox;   // the radio screen: the playing station's card beside the scrolling grid
+    private StationLogoView heroLogo;
+    private TextView heroName, heroLabel;
+    private EqualizerView heroEq;
     private String stationsPkg;   // the radio app the chips were picked for
     private String skyShown = "";
     private TextView radioTitle, radioInfo, radioPlayer;
@@ -111,6 +115,7 @@ final class PanelView extends LinearLayout {
         if (stationRow == null || stationGrid == null) return;
         String playingTitle = RadioText.lines(now.station, now.title, now.artist)[0];   // the station's name, not the song text
         boolean own = Proxy.OWN.equals(now.pkg);
+        if (!own && heroBox != null) heroBox.setVisibility(GONE);   // the card is the built-in radio's only
         if (own) {
             // the built-in radio's chips are the first stations of the user's own list, so a change in Setup shows at once
             stations = RadioChips.fromList(Settings.of(getContext()).radioStations(), playingTitle, Proxy.OWN, 4);
@@ -122,7 +127,7 @@ final class PanelView extends LinearLayout {
             stationsPkg = now.pkg;
             stationsFor = playingTitle;   // a station that still has no chip (the row is full) does not pick the row again and again
         }
-        StringBuilder key = new StringBuilder(playingTitle).append('|').append(now.playing).append('|').append(arranging).append(arrangePick).append('|').append(dark).append('|').append(PanelStyle.accent(dark));
+        StringBuilder key = new StringBuilder(playingTitle).append('|').append(now.playing).append('|').append(arranging).append(arrangePick).append(getResources().getConfiguration().screenWidthDp).append('|').append(dark).append('|').append(PanelStyle.accent(dark));
         for (Pin p : stations) key.append('|').append(p.name);
         if (own) for (RadioStations.Station st : Settings.of(getContext()).radioStations()) key.append('|').append(st.name).append('=').append(st.logo);
         if (!Changed.key(stationsKey, key.toString())) return;
@@ -153,117 +158,138 @@ final class PanelView extends LinearLayout {
         }
     }
 
-    /** The built-in radio: every station of the list as a tile (logo and name, four to a row), the one playing filled with the accent. One tap tunes it. */
+    /**
+     * The built-in radio: the playing station on a card at the left (wide panels) and every other station as a tile, one
+     * tap tunes it. A narrow panel has no card: all stations are tiles, the playing one ringed with an equalizer.
+     */
     private void bindGrid(String playingTitle) {
         final java.util.List<RadioStations.Station> list = Settings.of(getContext()).radioStations();
-        final int perRow = 4;
-        LinearLayout row = null;
+        final int widthDp = getResources().getConfiguration().screenWidthDp;
+        final int playingAt = RadioStations.indexOf(list, playingTitle);
+        final boolean hero = !arranging && widthDp >= HERO_MIN_PANEL_DP && playingAt >= 0;
+        final int accent = PanelStyle.accent(dark);
+        heroBox.setVisibility(hero ? VISIBLE : GONE);
+        if (hero) {
+            RadioStations.Station hs = list.get(playingAt);
+            heroLogo.set(hs.name, hs.logo);
+            heroName.setText(hs.name);
+            heroName.setTextColor(PanelStyle.fg(dark));
+            heroLabel.setTextColor(accent);
+            heroEq.setColor(accent);
+            heroEq.setMoving(now.playing);
+            android.graphics.drawable.GradientDrawable hg = new android.graphics.drawable.GradientDrawable();
+            hg.setColor((accent & 0x00FFFFFF) | 0x24000000);
+            hg.setCornerRadius(dp(22));
+            hg.setStroke(dp(2), accent);
+            heroBox.setBackground(hg);
+        }
+        final int perRow = Math.max(2, Math.min(5, (widthDp - (hero ? HERO_DP + 12 : 0) - 40) / 150));
         if (arranging) {
             // a short line and one button: it can never stay on screen, it ends by itself after a while
             LinearLayout head = new LinearLayout(getContext());
             head.setGravity(Gravity.CENTER_VERTICAL);
-            TextView hint = text(14, false, PanelStyle.dim(dark));
+            TextView hint = text(15, false, PanelStyle.dim(dark));
             hint.setText(arrangePick < 0 ? "Tap the station to move" : "Now tap where it goes");
             head.addView(hint, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
-            TextView done = text(14, true, Accent.onAccent(PanelStyle.accent(dark)));
+            TextView done = text(15, true, Accent.onAccent(accent));
             done.setText("Done");
-            done.setPadding(dp(18), dp(8), dp(18), dp(8));
+            done.setPadding(dp(22), dp(10), dp(22), dp(10));
             android.graphics.drawable.GradientDrawable dg = new android.graphics.drawable.GradientDrawable();
-            dg.setColor(PanelStyle.accent(dark));
-            dg.setCornerRadius(dp(20));
+            dg.setColor(accent);
+            dg.setCornerRadius(dp(22));
             done.setBackground(dg);
             done.setClickable(true);
             done.setContentDescription("Done arranging");
             done.setOnClickListener(v -> setArranging(false));
             head.addView(done);
             LayoutParams hl = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
-            hl.bottomMargin = dp(4);
+            hl.bottomMargin = dp(6);
             stationGrid.addView(head, hl);
         }
+        LinearLayout row = null;
+        int shown = 0;
         for (int i = 0; i < list.size(); i++) {
-            final int at = i;
-            if (i % perRow == 0) {
+            if (hero && i == playingAt) continue;   // it is on the card
+            if (shown % perRow == 0) {
                 row = new LinearLayout(getContext());
                 stationGrid.addView(row, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
             }
-            final RadioStations.Station st = list.get(i);
-            boolean playing = st.name.equalsIgnoreCase(playingTitle);
-            LinearLayout tile = new LinearLayout(getContext());
-            tile.setOrientation(VERTICAL);
-            tile.setGravity(Gravity.CENTER);
-            tile.setPadding(dp(6), dp(8), dp(6), dp(8));
-            android.graphics.drawable.Drawable bg;
-            if (playing) {
-                android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-                g.setColor(PanelStyle.accent(dark));
-                g.setCornerRadius(dp(14));
-                bg = g;
-            } else {
-                bg = Cards.raised(getContext(), dark);
-            }
-            if (arranging && arrangePick == i) {
-                android.graphics.drawable.GradientDrawable pg = new android.graphics.drawable.GradientDrawable();
-                pg.setColor(0x33FFFFFF);
-                pg.setCornerRadius(dp(14));
-                pg.setStroke(dp(3), PanelStyle.accent(dark));
-                bg = pg;
-            }
-            tile.setBackground(bg);
-            android.widget.ImageView logo = new android.widget.ImageView(getContext());
-            logo.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-            logo.setOutlineProvider(new android.view.ViewOutlineProvider() {
-                @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(8)); }
-            });
-            logo.setClipToOutline(true);
-            RadioLogos.show(logo, getContext(), st.logo);
-            android.widget.FrameLayout logoBox = new android.widget.FrameLayout(getContext());
-            logoBox.addView(logo, new android.widget.FrameLayout.LayoutParams(dp(44), dp(44)));
-            if (playing) {
-                View scrim = new View(getContext());
-                android.graphics.drawable.GradientDrawable sg = new android.graphics.drawable.GradientDrawable();
-                sg.setColor(0x99000000);
-                sg.setCornerRadius(dp(8));
-                scrim.setBackground(sg);
-                logoBox.addView(scrim, new android.widget.FrameLayout.LayoutParams(dp(44), dp(44)));
-                EqualizerView eq = new EqualizerView(getContext(), 0xFFFFFFFF);
-                eq.setMoving(now.playing);
-                android.widget.FrameLayout.LayoutParams ep = new android.widget.FrameLayout.LayoutParams(dp(24), dp(24));
-                ep.gravity = Gravity.CENTER;
-                logoBox.addView(eq, ep);
-            }
-            tile.addView(logoBox, new LayoutParams(dp(44), dp(44)));
-            TextView name = text(13, true, playing ? Accent.onAccent(PanelStyle.accent(dark)) : PanelStyle.fg(dark));
-            name.setText(st.name);
-            name.setSingleLine();
-            name.setGravity(Gravity.CENTER);
-            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            LayoutParams nl = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
-            nl.topMargin = dp(4);
-            tile.addView(name, nl);
-            tile.setClickable(true);
-            tile.setContentDescription("Play " + st.name);
-            tile.setOnClickListener(v -> {
-                if (arranging) { arrangeTap(at); return; }
-                Pin p = new Pin();
-                p.pkg = Proxy.OWN;
-                p.kind = Pin.STATION;
-                p.name = st.name;
-                if (onPlayPin != null) onPlayPin.accept(p);
-            });
-            tile.setOnLongClickListener(v -> {   // hold a station to start arranging; not while the car is moving
-                if (arranging || (speedFix && speedKmh > 5f)) return true;
-                setArranging(true);
-                arrangeTap(at);
-                return true;
-            });
-            LayoutParams tl = new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
-            tl.setMargins(dp(3), dp(3), dp(3), dp(3));
-            row.addView(tile, tl);
+            shown++;
+            row.addView(stationTile(list.get(i), i, i == playingAt, accent), tileParams());
         }
         // the last row keeps its tiles the same width
         if (row != null) for (int k = row.getChildCount(); k < perRow; k++) row.addView(new View(getContext()), new LayoutParams(0, 0, 1f));
         // stations without a logo look theirs up by name once; the grid redraws when they arrive
         RadioLogoFill.run(getContext(), () -> post(() -> { stationsKey = null; if (now != null) bindStations(); }));
+    }
+
+    private LayoutParams tileParams() {
+        LayoutParams tl = new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
+        tl.setMargins(dp(4), dp(4), dp(4), dp(4));
+        return tl;
+    }
+
+    /** One station tile: the picture on top, the name under it. The playing one has an accent ring and an equalizer over its picture. */
+    private View stationTile(final RadioStations.Station st, final int at, boolean playing, int accent) {
+        LinearLayout tile = new LinearLayout(getContext());
+        tile.setOrientation(VERTICAL);
+        tile.setGravity(Gravity.CENTER);
+        tile.setMinimumHeight(dp(116));
+        tile.setPadding(dp(8), dp(10), dp(8), dp(10));
+        android.graphics.drawable.Drawable bg;
+        if (playing || (arranging && arrangePick == at)) {
+            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+            g.setColor(playing ? ((accent & 0x00FFFFFF) | 0x24000000) : 0x33FFFFFF);
+            g.setCornerRadius(dp(18));
+            g.setStroke(dp(playing ? 2 : 3), accent);
+            bg = g;
+        } else {
+            bg = Cards.raised(getContext(), dark);
+        }
+        tile.setBackground(bg);
+        android.widget.FrameLayout logoBox = new android.widget.FrameLayout(getContext());
+        StationLogoView logo = new StationLogoView(getContext());
+        logo.set(st.name, st.logo);
+        logoBox.addView(logo, new android.widget.FrameLayout.LayoutParams(dp(56), dp(56)));
+        if (playing) {
+            View scrim = new View(getContext());
+            android.graphics.drawable.GradientDrawable sg = new android.graphics.drawable.GradientDrawable();
+            sg.setColor(0x99000000);
+            sg.setCornerRadius(dp(14));
+            scrim.setBackground(sg);
+            logoBox.addView(scrim, new android.widget.FrameLayout.LayoutParams(dp(56), dp(56)));
+            EqualizerView eq = new EqualizerView(getContext(), 0xFFFFFFFF);
+            eq.setMoving(now.playing);
+            android.widget.FrameLayout.LayoutParams ep = new android.widget.FrameLayout.LayoutParams(dp(26), dp(26));
+            ep.gravity = Gravity.CENTER;
+            logoBox.addView(eq, ep);
+        }
+        tile.addView(logoBox, new LayoutParams(dp(56), dp(56)));
+        TextView name = text(15, true, PanelStyle.fg(dark));
+        name.setText(st.name);
+        name.setSingleLine();
+        name.setGravity(Gravity.CENTER);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LayoutParams nl = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+        nl.topMargin = dp(8);
+        tile.addView(name, nl);
+        tile.setClickable(true);
+        tile.setContentDescription("Play " + st.name);
+        tile.setOnClickListener(v -> {
+            if (arranging) { arrangeTap(at); return; }
+            Pin p = new Pin();
+            p.pkg = Proxy.OWN;
+            p.kind = Pin.STATION;
+            p.name = st.name;
+            if (onPlayPin != null) onPlayPin.accept(p);
+        });
+        tile.setOnLongClickListener(v -> {   // hold a station to start arranging; not while the car is moving
+            if (arranging || (speedFix && speedKmh > 5f)) return true;
+            setArranging(true);
+            arrangeTap(at);
+            return true;
+        });
+        return tile;
     }
 
     /** Starts or ends arranging the grid; it ends by itself after 30 seconds without a tap. */
@@ -506,6 +532,8 @@ final class PanelView extends LinearLayout {
     private android.widget.HorizontalScrollView stationScroll;
     private LinearLayout stationRow;
     private LinearLayout stationGrid;
+    private static final int HERO_DP = 250;   // the playing station's card is this wide
+    private static final int HERO_MIN_PANEL_DP = 700;   // narrower panels show every station as a tile and no card
     private boolean arranging;      // the grid is being rearranged: a tap picks a station, the next tap says where it goes
     private int arrangePick = -1;
     private final Runnable arrangeTimeout = () -> setArranging(false);
@@ -838,7 +866,39 @@ final class PanelView extends LinearLayout {
         radioScroll.setVerticalScrollBarEnabled(false);
         radioScroll.setFillViewport(true);
         radioScroll.addView(radioArea, new android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.WRAP_CONTENT));
-        addView(radioScroll, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
+        // the playing station's card stays put at the left while the other stations scroll beside it (wide panels only)
+        radioMain = new LinearLayout(getContext());
+        radioMain.setOrientation(HORIZONTAL);
+        heroBox = new LinearLayout(getContext());
+        heroBox.setOrientation(VERTICAL);
+        heroBox.setGravity(Gravity.CENTER);
+        heroBox.setPadding(dp(14), dp(14), dp(14), dp(14));
+        heroBox.setVisibility(GONE);
+        heroLogo = new StationLogoView(getContext());
+        heroBox.addView(heroLogo, new LayoutParams(dp(112), dp(112)));
+        heroName = text(22, true, fg);
+        heroName.setGravity(Gravity.CENTER);
+        heroName.setMaxLines(2);
+        heroName.setEllipsize(TextUtils.TruncateAt.END);
+        LayoutParams hnl = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+        hnl.topMargin = dp(12);
+        heroBox.addView(heroName, hnl);
+        LinearLayout heroTag = new LinearLayout(getContext());
+        heroTag.setGravity(Gravity.CENTER);
+        heroLabel = text(13, true, accent);
+        heroLabel.setText("Now playing");
+        heroLabel.setPadding(0, 0, dp(8), 0);
+        heroEq = new EqualizerView(getContext(), accent);
+        heroTag.addView(heroLabel);
+        heroTag.addView(heroEq, new LayoutParams(dp(16), dp(14)));
+        LayoutParams htl = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+        htl.topMargin = dp(6);
+        heroBox.addView(heroTag, htl);
+        LayoutParams hbl = new LayoutParams(dp(HERO_DP), LayoutParams.MATCH_PARENT);
+        hbl.rightMargin = dp(10);
+        radioMain.addView(heroBox, hbl);
+        radioMain.addView(radioScroll, new LayoutParams(0, LayoutParams.MATCH_PARENT, 1f));
+        addView(radioMain, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
         // built-in radio: the stations fill the top, and one row at the bottom holds what plays and the controls
         ownBar = new LinearLayout(getContext());
         ownBar.setOrientation(HORIZONTAL);
@@ -955,7 +1015,7 @@ final class PanelView extends LinearLayout {
      * coordinates; 0 before layout or for a radio station, whose buttons sit inside that area.
      */
     int lyricsTop() {
-        if (radioScroll != null && radioScroll.getVisibility() == VISIBLE) return 0;
+        if (radioMain != null && radioMain.getVisibility() == VISIBLE) return 0;
         for (View v : new View[]{scroll, bigText, idleBox == null ? null : idleScroll()}) if (v != null && v.getVisibility() == VISIBLE && v.getHeight() > 0) return v.getTop();
         return 0;
     }
@@ -1330,7 +1390,7 @@ final class PanelView extends LinearLayout {
         boolean idle = now.pkg == null;
         updateStrip();
         boolean radio = !idle && ControlsPolicy.isRadio(now.pkg);
-        radioScroll.setVisibility(radio ? VISIBLE : GONE);
+        radioMain.setVisibility(radio ? VISIBLE : GONE);
         if (!radio && ownBar != null) ownBar.setVisibility(GONE);
         updatePulse(radio);
         if (radio) {
