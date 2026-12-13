@@ -47,6 +47,11 @@ final class PlayerSwitcher {
     void playPin(Pin p) {
         if (!installed(p.pkg)) { Spike.log("pin: " + p.pkg + " is not installed"); return; }
         Spike.log("pin: playing " + p.kindLabel().toLowerCase(java.util.Locale.ROOT) + " '" + p.name + "' in " + p.pkg);
+        if (Proxy.OWN.equals(p.pkg) && Pin.STATION.equals(p.kind)) {
+            RadioService.play(ctx, p.name);        // the built-in radio tunes by name; then follow its session like any switch
+            switchTo(p.pkg, true, c -> { });
+            return;
+        }
         switch (p.kind) {
             case Pin.PLAYLIST: playPlaylist(p.pkg, p.name); break;
             case Pin.LINK: playLink(p.pkg, p.link); break;
