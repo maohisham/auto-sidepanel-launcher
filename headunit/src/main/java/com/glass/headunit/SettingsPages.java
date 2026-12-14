@@ -554,6 +554,7 @@ final class SettingsPages {
             a.rebuildBody();
         }));
         mileage(box);
+        tyres(box);
         final CarProfile p = CarProfile.byId(current);
         if (p == null) {
             box.addView(w.note("The generic score: it judges speed only. Choose a car for a fuel estimate and its own speed band."));
@@ -591,6 +592,113 @@ final class SettingsPages {
             details.addView(w.bigButton("Remove my picture (back to the drawn car)", () -> { CarPicture.remove(a, p.id); a.rebuildBody(); }));
         }
         details.addView(w.note("Fuel figures are estimates from the GPS speed, not measurements. Changing the car ends the current trip."));
+    }
+
+    // ---- Tyres ----
+
+    private static final float[] LOW_CHOICES = {1.8f, 2.0f, 2.2f, 2.4f};
+
+    /**
+     * Tyre pressure from Bluetooth tyre sensors. Off by default. Reads the generic sensor format documented by the Theengs
+     * decoder ("TPMS"); it has never been tried against real sensors, so the test mode below feeds made-up readings.
+     */
+    private void tyres(LinearLayout box) {
+        final LinearLayout f = fold(box, "tyres", "Tyres", false);
+        final long now = System.currentTimeMillis();
+        f.addView(w.switchRow("Tyre pressure warnings", "A small tag beside the speed, only when a tyre is low or losing air. Needs Bluetooth tyre sensors.", s.tyresOn(), on -> {
+            s.setTyresOn(on);
+            if (on && !Tpms.permitted(a)) a.requestPermissions(new String[]{Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.ACCESS_FINE_LOCATION}, 9);
+            if (!on) Tpms.stop();
+            a.rebuildBody();
+        }));
+        if (s.tyresOn()) Tpms.start(a);
+        final TextView live = w.note("");
+        f.addView(live);
+        final Runnable refresh = new Runnable() {
+            @Override public void run() {
+                if (!live.isAttachedToWindow()) return;
+                live.setText(tyreLines(System.currentTimeMillis()));
+                live.postDelayed(this, 2000);
+            }
+        };
+        live.setText(tyreLines(now));
+        live.post(refresh);
+        int at = 1;
+        for (int i = 0; i < LOW_CHOICES.length; i++) if (Math.abs(LOW_CHOICES[i] - s.tyreLowBar()) < 0.05f) at = i;
+        f.addView(w.segments("Low pressure warning below", new String[]{"1.8 bar", "2.0 bar", "2.2 bar", "2.4 bar"}, at, i -> s.setTyreLowTenths(Math.round(LOW_CHOICES[i] * 10))));
+        f.addView(w.note("A tyre that loses 0.2 bar or more within 10 minutes shows red as a fast leak. Both clear by themselves when the pressure recovers."));
+
+        f.addView(w.title("Sensors"));
+        final String[] macs = TpmsPairing.parse(s.tyreSensors());
+        java.util.List<TpmsDecoder.Reading> heard = Tpms.heard();
+        if (heard.isEmpty()) {
+            f.addView(w.note(s.tyresOn() ? "No sensor heard yet. Keep this page open with the car on, near the tyres. The Setup > Bluetooth scan page shows every Bluetooth device if you need to look."
+                    : "Switch the warnings on, then the sensors found nearby are listed here for you to place on a tyre."));
+        }
+        for (final TpmsDecoder.Reading r : heard) {
+            int placed = TpmsPairing.posOf(macs, r.mac);
+            f.addView(w.segments("Sensor " + TpmsPairing.shortMac(r.mac) + " (no. " + r.number + ", " + String.format(java.util.Locale.US, "%.1f", r.bar) + " bar)",
+                    new String[]{"FL", "FR", "RL", "RR", "None"}, placed < 0 ? 4 : placed, i -> {
+                        s.setTyreSensors(TpmsPairing.join(TpmsPairing.assign(TpmsPairing.parse(s.tyreSensors()), r.mac, i < 4 ? i : -1)));
+                        Tpms.TYRES.clear();
+                    }));
+        }
+        if (!heard.isEmpty()) {
+            f.addView(w.bigButton("Place them by sensor number (1 FL, 2 FR, 3 RL, 4 RR)", () -> {
+                String[] m = {"", "", "", ""};
+                for (TpmsDecoder.Reading r : Tpms.heard()) m = TpmsPairing.assign(m, r.mac, r.number - 1);
+                s.setTyreSensors(TpmsPairing.join(m));
+                Tpms.TYRES.clear();
+                a.rebuildBody();
+            }));
+            f.addView(w.note("That is a guess: the number is the sensor's own, and may not match where it sits. Check one tyre by letting a little air out, or by the pressure you know."));
+        }
+        f.addView(w.bigButton("Refresh the sensor list", a::rebuildBody));
+
+        int sim = s.tyreSim() > 0 && now < s.tyreSimUntil() ? s.tyreSim() - 1 : -1;
+        f.addView(w.segments("Test mode (made-up readings, 10 minutes)", new String[]{"All fine", "One low", "Fast leak", "Off"}, sim < 0 ? 3 : sim, i -> {
+            Tpms.startSim(s, i < 3 ? i + 1 : 0, System.currentTimeMillis());
+            a.rebuildBody();
+        }));
+        f.addView(w.note("Test mode shows the tag and this page with made-up numbers so you can see how it looks. It switches itself off after 10 minutes. These are not real tyres."));
+        f.addView(w.note("Not tested with real sensors yet. It reads the common Bluetooth tyre sensor format; sensors that use another format are not recognised."));
+    }
+
+    private String tyreLines(long now) {
+        StringBuilder sb = new StringBuilder();
+        boolean sim = Tpms.simActive(s, now);
+        sb.append(sim ? "TEST MODE: made-up readings, ends in " + Math.max(1, (s.tyreSimUntil() - now) / 60000) + " min\n" : Tpms.status() + "\n");
+        for (int i = 0; i < 4; i++) {
+            sb.append(TpmsTyres.LONG_NAMES[i]).append(": ");
+            if (!Tpms.TYRES.hasData(i, now)) { sb.append("no reading\n"); continue; }
+            int lvl = Tpms.TYRES.level(i, now, s.tyreLowBar());
+            sb.append(String.format(java.util.Locale.US, "%.1f bar, %.0f°C", Tpms.TYRES.bar(i), Tpms.TYRES.tempC(i)));
+            if (Tpms.TYRES.battery(i) >= 0) sb.append(", battery ").append(Tpms.TYRES.battery(i)).append('%');
+            if (lvl == TpmsTyres.LEAK) sb.append("  LOSING AIR");
+            else if (lvl == TpmsTyres.LOW) sb.append("  LOW");
+            if (Tpms.TYRES.alarm(i)) sb.append("  (sensor alarm)");
+            sb.append("  ").append(TpmsTyres.ago(Tpms.TYRES.ageMs(i, now))).append('\n');
+        }
+        return sb.toString().trim();
+    }
+
+    // ---- Incoming call card ----
+
+    private void callCard(LinearLayout box) {
+        LinearLayout f = fold(box, "callcard", "Incoming call card", false);
+        f.addView(w.switchRow("Show a card when the phone rings", "A card over the top of the panel with the caller's name; it leaves when the ringing stops. Off until you switch it on.", s.callCard(), on -> {
+            s.setCallCard(on);
+            if (on) {
+                java.util.List<String> miss = new java.util.ArrayList<>();
+                for (String p : new String[]{Manifest.permission.READ_PHONE_STATE, Manifest.permission.BLUETOOTH_CONNECT})
+                    if (a.checkSelfPermission(p) != android.content.pm.PackageManager.PERMISSION_GRANTED) miss.add(p);
+                if (!miss.isEmpty()) a.requestPermissions(miss.toArray(new String[0]), 10);
+            }
+            Spike.log("call card: " + (on ? "on" : "off"));
+        }));
+        f.addView(w.note("It only looks: there are no Answer or Reject buttons, because that needs this app to become the phone's dialer, which it never does. "
+                + "The caller's name comes from the call notification, so Media access (the checklist above) must be on. Without a name it just says Incoming call."));
+        f.addView(w.note("Not tested on the units yet. Use Calls and messages check below to see what a unit shows when a call comes in."));
     }
 
     // ---- Mileage and service ----
@@ -790,6 +898,7 @@ final class SettingsPages {
         box.addView(w.bigButton("Set as the default home app", () -> { HomeLauncher.requestDefault(a); a.rebuildBody(); }));
         box.addView(w.bigButton("Setup wizard (permissions and first settings)", () -> a.startActivity(new Intent(a, WizardActivity.class))));
         box.addView(w.bigButton("Split-screen test (for setting up a unit)", () -> a.startActivity(new Intent(a, SplitProbeActivity.class))));
+        callCard(box);
         box.addView(w.bigButton("Bluetooth scan (for tyre sensors)", () -> a.startActivity(new Intent(a, BleScanActivity.class))));
         box.addView(w.bigButton("Calls and messages check (phone heads-up test)", () -> a.startActivity(new Intent(a, CallMsgCheckActivity.class))));
         box.addView(w.bigButton("Open the log", () -> a.startActivity(new Intent(a, LogActivity.class))));

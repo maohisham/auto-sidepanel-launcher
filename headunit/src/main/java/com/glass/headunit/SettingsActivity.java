@@ -96,6 +96,7 @@ public class SettingsActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        if (isFinishing()) Tpms.stop();   // the pairing list may have started the tyre scan; the panel starts it again when it needs it
         SplitHelperService h = SplitHelperService.get();
         if (full && isFinishing() && !wasSplit) Spike.log("settings: closed full screen; the screen was not split before, so leaving it as it is");
         if (full && isFinishing() && h == null) Spike.log("settings: closed full screen but the window helper is off; not laying out again");

@@ -40,7 +40,8 @@ final class PanelView extends LinearLayout {
     private Runnable onPlayer, onPrayer, onDrive, onWeather, onSwitchMap;
     private boolean scoreEnabled = true;
     private EcoScore.Stats score;
-    private TextView scoreChip, speedChip;
+    private TextView scoreChip, speedChip, tyreTag;
+    private TpmsTyres.Tag tyreNow = TpmsTyres.Tag.NONE_TAG;
     private float speedKmh;
     private boolean speedFix;
 
@@ -366,6 +367,42 @@ final class PanelView extends LinearLayout {
         build();
     }
 
+    /**
+     * The tyre tag beside the speed: amber for a low tyre, red for a fast leak (it blinks three times, then stays steady).
+     * An empty tag hides it. Not a button, nothing to tap: it clears itself when the pressure recovers.
+     */
+    void showTyres(TpmsTyres.Tag t) {
+        if (tyreTag == null) return;
+        if (t.text.equals(tyreNow.text) && t.level == tyreNow.level) return;
+        boolean wasRed = tyreNow.level == TpmsTyres.LEAK;
+        tyreNow = t;
+        if (t.level == TpmsTyres.NONE) {
+            tyreTag.animate().cancel();
+            tyreTag.setAlpha(1f);
+            tyreTag.setVisibility(GONE);
+            if (!scoreEnabled) topRow.setVisibility(topRow.getChildCount() <= 2 ? GONE : VISIBLE);
+            return;
+        }
+        boolean red = t.level == TpmsTyres.LEAK;
+        tyreTag.setText(t.text);
+        tyreTag.setContentDescription(t.description);
+        tyreTag.setTextColor(red ? (dark ? 0xFFFF6B6B : 0xFFB3261E) : (dark ? 0xFFFFB454 : 0xFF8A5A00));
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setCornerRadius(dp(12));
+        bg.setColor(red ? (dark ? 0xFF3B1C1C : 0xFFFADAD7) : (dark ? 0xFF3A2C14 : 0xFFFFE9C2));
+        tyreTag.setBackground(bg);
+        tyreTag.setVisibility(VISIBLE);
+        topRow.setVisibility(VISIBLE);
+        tyreTag.animate().cancel();
+        tyreTag.setAlpha(1f);
+        if (red && !wasRed) blink(tyreTag, 3);
+    }
+
+    private void blink(View v, int times) {
+        if (times <= 0) return;
+        v.animate().alpha(0.35f).setDuration(350).withEndAction(() -> v.animate().alpha(1f).setDuration(350).withEndAction(() -> blink(v, times - 1)).start()).start();
+    }
+
     /** The current speed for the chip; pass hasFix false when there is no reading. */
     void showSpeed(float kmh, boolean hasFix) {
         speedKmh = kmh;
@@ -599,6 +636,12 @@ final class PanelView extends LinearLayout {
         }
         scoreChip = null;
         speedChip = null;
+        // the tyre tag: nothing at all (GONE) until a tyre is low or leaking; not a button
+        tyreTag = text(13, true, fg);
+        tyreTag.setGravity(Gravity.CENTER);
+        tyreTag.setSingleLine();
+        tyreTag.setPadding(dp(9), dp(3), dp(9), dp(3));
+        tyreTag.setVisibility(GONE);
         // a round Music button beside the Score chip: opens Choose music (the same as tapping the song)
         IconView musicBtn = onPlayer == null ? null : icon(Icon.PLAYER, "Choose music", shortPanel ? 36 : 44, IconView.Style.NORMAL, () -> { if (onPlayer != null) onPlayer.run(); });
         LayoutParams mb = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
@@ -615,6 +658,9 @@ final class PanelView extends LinearLayout {
             LayoutParams sp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
             sp.rightMargin = dp(6);
             scoreRow.addView(speedChip, sp);
+            LayoutParams tp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+            tp.rightMargin = dp(6);
+            scoreRow.addView(tyreTag, tp);
             if (scoreRow == topRow) topRow.addView(new View(getContext()), new LayoutParams(0, 1, 1f));   // speed on the left, Score on the right
             scoreChip = text(16, true, dim);
             scoreChip.setGravity(Gravity.CENTER);
@@ -627,12 +673,14 @@ final class PanelView extends LinearLayout {
             if (musicBtn != null) scoreRow.addView(musicBtn, mb);
             scoreRow.addView(scoreChip);
         }
+        if (!scoreEnabled) topRow.addView(tyreTag);   // no speed chip to sit beside: the tag leads the row
         if (scoreRow != topRow || !scoreEnabled) topRow.addView(new View(getContext()), new LayoutParams(0, 1, 1f));
         if (!scoreEnabled && mapBtn != null) topRow.addView(mapBtn, mpb);
         if (!scoreEnabled && musicBtn != null) topRow.addView(musicBtn, mb);   // no speed and Score: the row still carries the Music button
-        topRow.setVisibility(topRow.getChildCount() <= 1 ? GONE : VISIBLE);
+        topRow.setVisibility(topRow.getChildCount() <= (scoreEnabled ? 1 : 2) ? GONE : VISIBLE);   // the hidden tyre tag is not content
         headerBlock.addView(topRow);
         if (scoreRow != topRow && scoreRow.getChildCount() > 0) headerBlock.addView(scoreRow);
+        { TpmsTyres.Tag again = tyreNow; tyreNow = TpmsTyres.Tag.NONE_TAG; showTyres(again); }   // a rebuild keeps a tyre warning that is showing
 
         // prayer strip: tap for the full table
         stripBox = new LinearLayout(getContext());

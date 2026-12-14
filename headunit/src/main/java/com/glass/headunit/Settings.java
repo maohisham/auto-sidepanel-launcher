@@ -251,4 +251,27 @@ final class Settings {
     /** Play the speed beep on the alarm volume, separate from the music (on by default), or with the music as before. */
     boolean beepSeparate() { return sp.getBoolean("beepSeparate", true); }
     void setBeepSeparate(boolean v) { sp.edit().putBoolean("beepSeparate", v).apply(); }
+
+    // ---- tyre sensors (Settings > Car > Tyres): off by default, never validated against real sensors ----
+
+    boolean tyresOn() { return sp.getBoolean("tyresOn", false); }
+    void setTyresOn(boolean v) { sp.edit().putBoolean("tyresOn", v).apply(); }
+
+    /** The four sensors' MACs on FL, FR, RL, RR, comma separated (see TpmsPairing). */
+    String tyreSensors() { return sp.getString("tyreSensors", ""); }
+    void setTyreSensors(String v) { sp.edit().putString("tyreSensors", v == null ? "" : v).apply(); }
+
+    /** Low pressure limit in bar: one of 1.8, 2.0, 2.2, 2.4 (default 2.0). */
+    float tyreLowBar() { return sp.getInt("tyreLowTenths", 20) / 10f; }
+    void setTyreLowTenths(int v) { sp.edit().putInt("tyreLowTenths", Math.max(10, Math.min(35, v))).apply(); }
+
+    /** Test mode with made-up readings: 0 off, 1 all fine, 2 one low, 3 fast leak; ends by itself at tyreSimUntil. */
+    int tyreSim() { return sp.getInt("tyreSim", 0); }
+    long tyreSimUntil() { return sp.getLong("tyreSimUntil", 0); }
+    void setTyreSim(int mode, long until) { sp.edit().putInt("tyreSim", mode).putLong("tyreSimUntil", until).apply(); }
+
+    // ---- incoming call card: off by default, untested on the units ----
+
+    boolean callCard() { return sp.getBoolean("callCard", false); }
+    void setCallCard(boolean v) { sp.edit().putBoolean("callCard", v).apply(); }
 }
