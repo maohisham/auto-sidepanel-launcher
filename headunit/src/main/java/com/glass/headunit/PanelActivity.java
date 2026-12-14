@@ -54,6 +54,7 @@ public class PanelActivity extends Activity {
             bar.setStyle(panel.isDark(), panel.accent(), getResources().getConfiguration().screenWidthDp, PanelFit.isShortScreen(getResources().getConfiguration().screenHeightDp));   // the accent follows the cover
             // a speed that stops being refreshed (GPS lost its fix) turns to dashes rather than staying frozen
             if (!demo && SpeedFormat.isStale(lastSpeedAt, System.currentTimeMillis())) panel.showSpeed(0f, false);
+            if (!demo) tyres();
             if (prayerScreen != null) prayerScreen.tick();
             if (++tickCount % 5 == 0) {
                 EcoScore trip = DriveTrip.trip();
@@ -244,6 +245,77 @@ public class PanelActivity extends Activity {
         if (summaryTimeout != null) handler.removeCallbacks(summaryTimeout);
         summaryTimeout = () -> { if (card.getParent() != null) { Spike.log("summary: closed (timeout)"); close.run(); } };
         handler.postDelayed(summaryTimeout, 10_000);
+    }
+
+    // ---- tyres ----
+
+    /** Once a second: feeds the test mode if it is on, and shows or clears the tyre tag. */
+    private void tyres() {
+        Settings st = Settings.of(this);
+        long now = System.currentTimeMillis();
+        Tpms.simTick(st, now);
+        if (st.tyresOn() && !Tpms.scanning() && tickCount % 30 == 0) Tpms.start(this);   // Bluetooth may have come on since
+        panel.showTyres(Tpms.tag(st, now));
+    }
+
+    // ---- incoming call card ----
+
+    private android.view.View callCard;
+    private Runnable callTimeout;
+
+    private void onCallChanged(boolean showing, String name) {
+        if (showing) showCall(name); else hideCall();
+    }
+
+    /**
+     * A card over the top of the panel while the phone rings: "Incoming call" and the caller's name when the unit tells us.
+     * No buttons (answering needs the dialer role, which this app never takes). It leaves by itself when the ringing
+     * stops, after 60 seconds at most; a tap closes it sooner. Nothing is left behind.
+     */
+    private void showCall(String name) {
+        hideCall();
+        boolean dark = Themes.dark(this);
+        final android.widget.LinearLayout card = new android.widget.LinearLayout(this);
+        card.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int pad = Glass.dp(this, 18);
+        card.setPadding(pad, pad, pad, pad);
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(PanelStyle.bg(dark));
+        bg.setCornerRadius(Glass.dp(this, 22));
+        bg.setStroke(Glass.dp(this, 1), dark ? 0x4DFFFFFF : 0x330A1226);
+        card.setBackground(bg);
+        card.setElevation(Glass.dp(this, 10));
+        android.widget.TextView small = new android.widget.TextView(this);
+        small.setText("Incoming call");
+        small.setTextColor(PanelStyle.dim(dark));
+        small.setTextSize(14f);
+        card.addView(small);
+        if (name != null && !name.isEmpty()) {
+            android.widget.TextView who = new android.widget.TextView(this);
+            who.setText(name);
+            who.setTextColor(PanelStyle.fg(dark));
+            who.setTextSize(24f);
+            who.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            who.setSingleLine();
+            who.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            card.addView(who);
+        }
+        card.setContentDescription("Incoming call" + (name == null || name.isEmpty() ? "" : " from " + name));
+        card.setOnClickListener(v -> { Spike.log("call: card closed (tap)"); CallWatch.STATE.stop(); hideCall(); });
+        android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(-1, -2, android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL);
+        int m = Glass.dp(this, 12);
+        lp.setMargins(m, m, m, m);
+        root.addView(card, lp);
+        callCard = card;
+        callTimeout = this::hideCall;
+        handler.postDelayed(callTimeout, CallHeadsUp.MAX_MS);
+    }
+
+    private void hideCall() {
+        if (callTimeout != null) handler.removeCallbacks(callTimeout);
+        callTimeout = null;
+        if (callCard != null && callCard.getParent() != null) root.removeView(callCard);
+        callCard = null;
     }
 
     private long breakDismissed = -1;
@@ -622,6 +694,10 @@ public class PanelActivity extends Activity {
         panel.setScoreEnabled(Settings.of(this).driveScore());
         lastSpeedAt = 0;
         panel.showSpeed(0f, false);
+        if (!demo) {
+            Tpms.start(this);   // tyre sensors: only if switched on in Settings > Car > Tyres
+            CallWatch.start(this, this::onCallChanged);   // the incoming-call card: only if switched on in Settings > Setup
+        }
         if (demo) {
             forecast = DemoData.forecast();
             panel.showSpeed(64f, true);
@@ -708,6 +784,9 @@ public class PanelActivity extends Activity {
         relaunchMap = null;
         handler.removeCallbacks(tick);
         handler.removeCallbacks(demoStep);
+        Tpms.stop();
+        CallWatch.stop();
+        hideCall();
         getSharedPreferences("pins", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(pinsChanged);
         getSharedPreferences("settings", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(gridPrefsChanged);
         if (summaryPending) {   // went away before the card showed: keep it for the next time the panel is in front

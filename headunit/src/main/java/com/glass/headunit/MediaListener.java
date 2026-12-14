@@ -28,6 +28,7 @@ public class MediaListener extends NotificationListenerService {
     @Override
     public void onNotificationPosted(android.service.notification.StatusBarNotification sbn) {
         CallMsgProbe.posted(sbn);   // only counts, and only while Setup > Calls and messages check is open
+        CallWatch.notificationPosted(sbn, this);   // the incoming-call card, only when it is switched on
         if (sbn == null || !NavLog.watched(sbn.getPackageName())) return;
         try {
             android.os.Bundle x = sbn.getNotification().extras;
@@ -51,6 +52,7 @@ public class MediaListener extends NotificationListenerService {
 
     @Override
     public void onNotificationRemoved(android.service.notification.StatusBarNotification sbn) {
+        CallWatch.notificationRemoved(sbn);
         if (sbn != null && NavLog.MAPS.equals(sbn.getPackageName())) NavState.MAPS.removed(sbn.getKey());
     }
 
