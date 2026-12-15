@@ -89,4 +89,16 @@ public class AccentTest {
             }
         }
     }
+
+    @Test
+    public void liquidBackdropTakesTheAccentsHue() {
+        int[] night = Accent.backdropColors(0xFF19E3A5, true);
+        assertEquals(3, night.length);
+        assertEquals(0xFF0F1218, night[1]);
+        assertEquals(hue(0xFF19E3A5), hue(night[0]), 25);   // teal in, teal-ish out (not the old blue and violet)
+        assertTrue(lightness(night[0]) < 0.35 && lightness(night[2]) < 0.35);   // deep enough for the cards and text
+        int[] day = Accent.backdropColors(0xFF08906B, false);
+        assertTrue(lightness(day[0]) > 0.75 && lightness(day[2]) > 0.75);
+        assertEquals(hue(0xFFFF6A88), hue(Accent.backdropColors(0xFFFF6A88, true)[0]), 25);
+    }
 }

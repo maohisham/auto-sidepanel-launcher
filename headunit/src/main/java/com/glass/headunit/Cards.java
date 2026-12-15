@@ -30,10 +30,8 @@ final class Cards {
 
     /** The panel's background: a flat colour, or in Frosted glass a hazy gradient that the cards sit on. */
     static Drawable backdrop(boolean dark) {
-        if (Look.liquid()) {   // a soft blue glow at the top left, a violet one at the bottom right: the glass has something to catch
-            GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                    dark ? new int[]{0xFF2E4D75, 0xFF0F1218, 0xFF4A2D63} : new int[]{0xFFBCD7FF, 0xFFEEF2F8, 0xFFF0C8EE});
-            return g;
+        if (Look.liquid()) {   // a soft glow of the accent's colour at the top left and a neighbouring hue at the bottom right: the glass has something to catch
+            return new GradientDrawable(GradientDrawable.Orientation.TL_BR, Accent.backdropColors(PanelStyle.accent(dark), dark));
         }
         if (Look.opaque()) return new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 dark ? new int[]{0xFF1A1E24, 0xFF101317} : new int[]{0xFFF2F5F9, 0xFFE2E7EE});
