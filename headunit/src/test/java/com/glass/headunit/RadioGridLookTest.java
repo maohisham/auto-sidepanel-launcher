@@ -56,4 +56,12 @@ public class RadioGridLookTest {
         assertTrue(RadioGridLook.isHidden(RadioGridLook.withShown(h2, "Zayan FM", false), "zayan fm"));
         assertTrue(RadioGridLook.parseHidden(null).isEmpty());
     }
+    @Test public void plausibleCatchesStaleWidth() {
+        assertTrue(RadioGridLook.plausible(380, RadioGridLook.resolve("auto", 380, false, true)));
+        assertTrue(RadioGridLook.plausible(1000, RadioGridLook.resolve("auto", 1000, true, true)));
+        assertTrue(RadioGridLook.plausible(1000, RadioGridLook.resolve("small", 1000, false, true)));
+        assertFalse(RadioGridLook.plausible(0, RadioGridLook.resolve("auto", 380, false, true)));
+        // 8 columns of 60 dp pictures counted from a 1920 dp width but laid out in 400 dp
+        assertFalse(RadioGridLook.plausible(400, RadioGridLook.resolve("small", 1920, false, true)));
+    }
 }

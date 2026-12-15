@@ -129,7 +129,7 @@ final class PanelView extends LinearLayout {
             stationsPkg = now.pkg;
             stationsFor = playingTitle;   // a station that still has no chip (the row is full) does not pick the row again and again
         }
-        StringBuilder key = new StringBuilder(playingTitle).append('|').append(now.title).append('|').append(now.artist).append('|').append(now.playing).append('|').append(arranging).append(arrangePick).append(getResources().getConfiguration().screenWidthDp).append('|').append(dark).append('|').append(PanelStyle.accent(dark));
+        StringBuilder key = new StringBuilder(playingTitle).append('|').append(now.title).append('|').append(now.artist).append('|').append(now.playing).append('|').append(arranging).append(arrangePick).append(panelWidthDp()).append('|').append(dark).append('|').append(PanelStyle.accent(dark));
         for (Pin p : stations) key.append('|').append(p.name);
         if (own) { Settings cs = Settings.of(getContext()); key.append("|g").append(cs.radioTileSize()).append(cs.radioShowNames()).append(cs.radioHeroCard()).append(cs.radioPanelHidden()); }
         if (own) for (RadioStations.Station st : Settings.of(getContext()).radioStations()) key.append('|').append(st.name).append('=').append(st.logo);
@@ -167,7 +167,7 @@ final class PanelView extends LinearLayout {
      */
     private void bindGrid(String playingTitle) {
         final java.util.List<RadioStations.Station> list = Settings.of(getContext()).radioStations();
-        final int widthDp = getResources().getConfiguration().screenWidthDp;
+        final int widthDp = panelWidthDp();
         final int playingAt = RadioStations.indexOf(list, playingTitle);
         final Settings cfg = Settings.of(getContext());
         final java.util.Set<String> hidden = cfg.radioPanelHidden();
@@ -192,6 +192,10 @@ final class PanelView extends LinearLayout {
         }
         final RadioGridLook look = RadioGridLook.resolve(cfg.radioTileSize(), widthDp, hero, cfg.radioShowNames());
         final int perRow = look.columns;
+        if (!RadioGridLook.plausible(widthDp, look)) {
+            Spike.log("radio grid: implausible tile size: width " + widthDp + "dp (config " + getResources().getConfiguration().screenWidthDp
+                    + "dp, view " + stationGrid.getWidth() + "px), " + look.columns + " columns, picture " + look.pictureDp + "dp, size " + cfg.radioTileSize());
+        }
         if (arranging) {
             // a short line and one button: it can never stay on screen, it ends by itself after a while
             LinearLayout head = new LinearLayout(getContext());
@@ -344,6 +348,8 @@ final class PanelView extends LinearLayout {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        removeCallbacks(regrid);
+        post(regrid);   // back from Setup or another tab: measure again, do not trust what was drawn before
         updatePulse(now != null && now.pkg != null && ControlsPolicy.isRadio(now.pkg));
     }
 
@@ -966,7 +972,7 @@ final class PanelView extends LinearLayout {
         ownBar = new LinearLayout(getContext());
         ownBar.setOrientation(HORIZONTAL);
         ownBar.setGravity(Gravity.CENTER_VERTICAL);
-        final boolean narrowBar = RadioGridFit.dense(getResources().getConfiguration().screenWidthDp);
+        final boolean narrowBar = RadioGridFit.dense(panelWidthDp());
         ownBar.setPadding(dp(narrowBar ? 8 : 10), dp(narrowBar ? 6 : 8), dp(narrowBar ? 8 : 10), dp(narrowBar ? 6 : 8));
         Cards.apply(ownBar, dark);
         ownBar.setVisibility(GONE);
@@ -1199,9 +1205,35 @@ final class PanelView extends LinearLayout {
         else Spike.log("ratio not applied: the window helper is off");
     }
 
+    /**
+     * The width the panel really has now, in dp. The configuration's screenWidthDp can be stale or the whole screen's
+     * after a split change or a return from Setup, which made the radio grid count too many columns; the laid-out
+     * view is the truth, the configuration only the answer before the first layout.
+     */
+    private int panelWidthDp() {
+        float d = getResources().getDisplayMetrics().density;
+        int px = stationGrid != null && stationGrid.getWidth() > 0 ? stationGrid.getWidth() + dp(24) : getWidth();
+        if (px <= 0) return getResources().getConfiguration().screenWidthDp;
+        return Math.max(1, Math.round(px / d));
+    }
+
+    private int lastGridWidthDp;
+    private final Runnable regrid = () -> {
+        stationsKey = null;
+        if (now != null) bindStations();
+    };
+
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
+        if (stationGrid != null && stationGrid.getVisibility() == VISIBLE) {
+            int e = Math.round(w / getResources().getDisplayMetrics().density);
+            if (e != lastGridWidthDp) {
+                lastGridWidthDp = e;
+                removeCallbacks(regrid);
+                postDelayed(regrid, 150);   // a split drag fires many sizes: draw the grid once it settles
+            }
+        }
         boolean s = PanelFit.isShort(Math.round(h / getResources().getDisplayMetrics().density));
         if (s != shortPanel) { shortPanel = s; post(this::build); return; }   // a short panel: the compact player, so its buttons fit
         if (headerScroll != null) headerScroll.setMaxHeightPx(HeaderCap.maxPx(h, dp(PanelFit.belowHeaderMinDp(shortPanel))));
@@ -1316,7 +1348,7 @@ final class PanelView extends LinearLayout {
         if (mediaRow.getParent() != null) ((ViewGroup) mediaRow.getParent()).removeView(mediaRow);
         if (own) {
             // the buttons share the one row with the station name and song text
-            want.addView(mediaRow, new LayoutParams(dp(RadioGridFit.dense(getResources().getConfiguration().screenWidthDp) ? 190 : 240), LayoutParams.WRAP_CONTENT));
+            want.addView(mediaRow, new LayoutParams(dp(RadioGridFit.dense(panelWidthDp()) ? 190 : 240), LayoutParams.WRAP_CONTENT));
             return;
         }
         LayoutParams lp = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
