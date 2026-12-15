@@ -40,6 +40,13 @@ final class RadioGridLook {
         return new RadioGridLook(pic, sp, min, margin, cols, showNames);
     }
 
+    /** False when the tiles cannot fit the width as laid out: the signature of a stale width measurement. */
+    static boolean plausible(int widthDp, RadioGridLook look) {
+        if (widthDp <= 0 || look.columns <= 0) return false;
+        int pitch = (widthDp - 24) / look.columns;
+        return pitch >= look.pictureDp * 0.8f && look.columns <= 6 + (widthDp >= RadioGridFit.HERO_MIN_DP ? 2 : 0);
+    }
+
     /** One step up (+1) or down (-1) the sizes; from auto, down goes to small and up to large. */
     static String step(String size, int delta) {
         size = clean(size);
