@@ -52,6 +52,21 @@ final class Accent {
         return c;
     }
 
+    /**
+     * The three corner colours of the Liquid glass backdrop, tinted from the accent's hue: a glow at the top left, the
+     * neutral base in the middle, a neighbouring hue at the bottom right (so it is a gradient, not one flat wash).
+     * Deep and muted at night, pale by day, so the cards and text stay readable on top.
+     */
+    static int[] backdropColors(int accentArgb, boolean dark) {
+        float h = toHsl(accentArgb)[0];
+        if (dark) return new int[]{tint(h - 12f, 0.42f, 0.24f), 0xFF0F1218, tint(h + 22f, 0.38f, 0.19f)};
+        return new int[]{tint(h - 12f, 0.90f, 0.86f), 0xFFEEF2F8, tint(h + 22f, 0.80f, 0.88f)};
+    }
+
+    private static int tint(float hue, float sat, float light) {
+        return fromHsl(new float[]{(hue + 360f) % 360f, sat, light});
+    }
+
     /** Black or white, whichever reads better on the accent (for the icon on a filled button). */
     static int onAccent(int accentArgb) {
         return Palette.contrast(0xFF000000, accentArgb) >= Palette.contrast(0xFFFFFFFF, accentArgb) ? 0xFF000000 : 0xFFFFFFFF;

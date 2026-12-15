@@ -1233,6 +1233,7 @@ final class PanelView extends LinearLayout {
         for (TextView t : new TextView[]{prayerText, masjidChip, breakRow, radioPlayer, ownLive}) if (t != null) t.setTextColor(a);
         for (IconView v : new IconView[]{mainBtn, shuffleBtn, repeatBtn, prevBtn, nextBtn}) if (v != null) v.refresh();
         if (mediaBar != null) mediaBar.invalidate();
+        if (Look.liquid()) setBackground(Cards.backdrop(dark));   // the backdrop follows the accent
     }
 
     private void bindNow() {
