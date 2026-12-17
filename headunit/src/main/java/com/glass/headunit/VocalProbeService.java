@@ -17,7 +17,9 @@ import android.media.AudioTimestamp;
 import android.media.AudioTrack;
 import android.media.projection.MediaProjection;
 import android.media.projection.MediaProjectionManager;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.os.Process;
 import android.os.SystemClock;
 
@@ -81,7 +83,7 @@ public class VocalProbeService extends Service {
             if (projection == null) { VocalProbe.step("FAILED: unit gave no MediaProjection"); return; }
             projection.registerCallback(new MediaProjection.Callback() {
                 @Override public void onStop() { VocalProbe.step("projection was stopped by Android"); stop = true; }
-            }, null);
+            }, new Handler(Looper.getMainLooper()));   // null would need a Looper on this worker thread, which it has not got
             VocalProbe.step("MediaProjection granted");
 
             AudioPlaybackCaptureConfiguration cfg = new AudioPlaybackCaptureConfiguration.Builder(projection)
