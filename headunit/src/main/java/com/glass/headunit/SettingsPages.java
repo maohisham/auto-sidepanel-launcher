@@ -903,6 +903,7 @@ final class SettingsPages {
         box.addView(w.bigButton("Calls and messages check (phone heads-up test)", () -> a.startActivity(new Intent(a, CallMsgCheckActivity.class))));
         box.addView(w.bigButton("Karaoke test (can vocals be removed from streaming apps?)", () -> a.startActivity(new Intent(a, VocalProbeActivity.class))));
         box.addView(w.bigButton("Open the log", () -> a.startActivity(new Intent(a, LogActivity.class))));
+        box.addView(w.bigButton("Send log to Home Assistant", () -> HaSender.get(a).sendLog(msg -> android.widget.Toast.makeText(a, msg, android.widget.Toast.LENGTH_LONG).show())));
     }
 
     /** App updates from the GitHub Releases page: check, download, install. Open by itself when an update is waiting. */

@@ -159,4 +159,13 @@ final class HaMessage {
     }
 
     static JSONObject test(String car, long time) { return base("test", car, time); }
+
+    /** "Send log": the unit's log as base64 text (see HaLog), with who sent it, so Home Assistant can save it as a file. */
+    static JSONObject log(String car, long time, String device, String appVersion, String text) {
+        JSONObject j = base("log", car, time);
+        put(j, "device", device);
+        put(j, "app_version", appVersion);
+        put(j, "log_b64", HaLog.encode(text));
+        return j;
+    }
 }

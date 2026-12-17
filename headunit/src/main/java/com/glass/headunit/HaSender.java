@@ -174,6 +174,35 @@ final class HaSender {
         });
     }
 
+    /**
+     * The Setup > "Send log" button: builds the log text (header, Karaoke report when one was run, the event log) and posts
+     * it straight away, not through the queue, so the answer says whether it arrived. Home Assistant saves it as a file.
+     */
+    void sendLog(final Result result) {
+        final Settings s = Settings.of(app);
+        final String url = s.haUrl();
+        if (!s.haOn() || !HaRules.validUrl(url)) { result.done("Turn on Send to Home Assistant and save its address first."); return; }
+        final long now = System.currentTimeMillis();
+        String version = "?";
+        try { android.content.pm.PackageInfo p = app.getPackageManager().getPackageInfo(app.getPackageName(), 0); version = p.versionName + " (" + p.versionCode + ")"; }
+        catch (Exception ignored) { }
+        String given = null;
+        try { given = android.provider.Settings.Global.getString(app.getContentResolver(), "device_name"); } catch (Exception ignored) { }
+        final String device = HaLog.deviceName(given, android.os.Build.MANUFACTURER, android.os.Build.MODEL);
+        String karaoke = VocalProbe.steps().isEmpty() ? "" : VocalProbe.report(app) + "\nsteps:\n" + VocalProbe.steps();
+        final String text = HaLog.build(device, s.haCarName(), version, android.os.Build.VERSION.RELEASE + " (API " + android.os.Build.VERSION.SDK_INT + ")",
+                HaMessage.isoTime(now, java.util.TimeZone.getDefault()), karaoke, Spike.dump());
+        final String json = HaMessage.log(s.haCarName(), now, device, version, text).toString();
+        worker.execute(() -> {
+            int code = post(url, json);
+            String msg = code >= 200 && code < 300 ? "Log sent (" + text.length() / 1024 + " KB)."
+                    : code < 0 ? "Couldn't reach Home Assistant. Check the unit's internet and try again."
+                    : "Home Assistant said " + code + ". Check the address.";
+            Spike.log("ha: send log -> " + (code < 0 ? "no connection" : "code " + code));
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> result.done(msg));
+        });
+    }
+
     /** How many messages are waiting to be sent (as last counted). */
     int waiting() { return waiting; }
 
