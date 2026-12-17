@@ -129,6 +129,9 @@ public class VocalProbeService extends Service {
             AudioTimestamp ts = new AudioTimestamp();
             long lastPeakReset = SystemClock.elapsedRealtime(), lastLoop = lastPeakReset, written = 0, silentSince = lastPeakReset;
             int windowPeak = 0;
+            double sumSq = 0; long sum = 0, zeros = 0, cnt = 0;
+            boolean dumped = false;
+            track.setVolume(1f);
             while (!stop) {
                 int n = rec.read(buf, 0, buf.length, AudioRecord.READ_BLOCKING);
                 long t0 = SystemClock.elapsedRealtime();
@@ -139,12 +142,33 @@ public class VocalProbeService extends Service {
                 if (p > 0) { silentSince = t0; VocalProbe.everLoudAt = System.currentTimeMillis(); }
                 VocalProbe.silentMs = t0 - silentSince;
                 windowPeak = Math.max(windowPeak, p);
+                for (int k = 0; k < n; k++) { int v = buf[k]; sumSq += (double) v * v; sum += v; if (v == 0) zeros++; }
+                cnt += n;
+                if (!dumped && (p > 0 || VocalProbe.framesRead > RATE * 3L)) {
+                    dumped = true;
+                    StringBuilder d = new StringBuilder();
+                    for (int k = 0; k < 12 && k < n; k++) d.append(buf[k]).append(' ');
+                    VocalProbe.sampleDump = d.toString().trim();
+                    VocalProbe.step("first captured samples (L R L R...): " + VocalProbe.sampleDump);
+                }
                 VocalProbe.peakEver = Math.max(VocalProbe.peakEver, p);
-                if (t0 - lastPeakReset > 500) { VocalProbe.peakNow = windowPeak; windowPeak = 0; lastPeakReset = t0; }
+                if (t0 - lastPeakReset > 500) {
+                    VocalProbe.peakNow = windowPeak; windowPeak = 0; lastPeakReset = t0;
+                    if (cnt > 0) {
+                        VocalProbe.rmsRaw = (int) Math.sqrt(sumSq / cnt);
+                        VocalProbe.zeroPct = (int) (zeros * 100 / cnt);
+                        VocalProbe.dc = (int) (sum / cnt);
+                    }
+                    sumSq = 0; sum = 0; zeros = 0; cnt = 0;
+                    VocalProbe.trackRoute = VocalProbe.device(track.getRoutedDevice());
+                    VocalProbe.recRoute = VocalProbe.device(rec.getRoutedDevice());
+                    VocalProbe.playState = track.getPlayState();
+                }
                 filter.process(buf, n, karaoke);
                 int w = track.write(buf, 0, n);
                 if (w > 0) { written += w / 2; VocalProbe.framesWritten = written; }
                 VocalProbe.underruns = track.getUnderrunCount();
+                if (track.getTimestamp(ts)) VocalProbe.playedFrames = ts.framePosition;
                 if (track.getTimestamp(ts)) VocalProbe.queuedMs = (int) Math.max(0, (written - ts.framePosition) * 1000L / RATE);
                 long took = SystemClock.elapsedRealtime() - lastLoop;
                 lastLoop = SystemClock.elapsedRealtime();

@@ -35,6 +35,10 @@ final class VocalProbe {
     static volatile int maxLoopMs;
     static volatile int outStream;        // 0 media, 1 alarm
     static volatile String stopReason = "";
+    static volatile int rmsRaw, zeroPct, dc;   // of the last ~0.5 s of captured samples: average level, share of exact zeros, DC offset
+    static volatile String sampleDump = "", trackRoute = "?", recRoute = "?";
+    static volatile int playState;
+    static volatile long playedFrames;
 
     private static final ArrayDeque<String> LINES = new ArrayDeque<>();
     private static final SimpleDateFormat TIME = new SimpleDateFormat("HH:mm:ss", Locale.US);
@@ -57,9 +61,15 @@ final class VocalProbe {
         return sb.toString();
     }
 
+    /** Peak or average level with its raw number, so a broken meter cannot hide in the dB maths. */
     static String db(int peak) {
-        if (peak <= 0) return "silent";
-        return String.format(Locale.US, "%.0f dBFS", 20.0 * Math.log10(peak / 32768.0));
+        if (peak <= 0) return "silent (0)";
+        return String.format(Locale.US, "%.1f dBFS (raw %d of 32768)", 20.0 * Math.log10(peak / 32768.0), peak);
+    }
+
+    static String device(android.media.AudioDeviceInfo d) {
+        if (d == null) return "none yet";
+        return "type " + d.getType() + " \"" + d.getProductName() + "\" id " + d.getId();
     }
 
     /** One-screen summary of what the test found so far. */
@@ -68,7 +78,13 @@ final class VocalProbe {
         sb.append("Android ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append("), ")
                 .append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append('\n');
         sb.append(running ? "RUNNING (" + mode + ")" : "stopped" + (stopReason.isEmpty() ? "" : " (" + stopReason + ")")).append('\n');
-        sb.append("captured now: ").append(db(peakNow)).append(", loudest ever: ").append(db(peakEver)).append('\n');
+        sb.append("captured peak now: ").append(db(peakNow)).append('\n');
+        sb.append("captured average now: ").append(db(rmsRaw)).append(", exact zeros ").append(zeroPct).append("%, DC offset ").append(dc).append('\n');
+        sb.append("captured loudest ever: ").append(db(peakEver)).append('\n');
+        sb.append("first samples: ").append(sampleDump.isEmpty() ? "-" : sampleDump).append('\n');
+        sb.append("capture routed from: ").append(recRoute).append('\n');
+        sb.append("our track routed to: ").append(trackRoute).append(", play state ").append(playState)
+                .append(" (3 = playing), frames actually played ").append(playedFrames).append('\n');
         sb.append("silent for: ").append(silentMs / 1000).append(" s");
         if (running && silentMs > 5000) {
             sb.append(everLoudAt == 0 ? "  <- never any sound: the app blocks capture, or nothing is playing, or the unit mixes elsewhere"

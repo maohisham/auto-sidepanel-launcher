@@ -31,7 +31,7 @@ public class VocalProbeActivity extends Activity {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TextView out;
-    private CheckBox alarm;
+    private CheckBox alarm, focusBox;
     private boolean pendingKaraoke = true;
 
     private final Runnable redraw = new Runnable() {
@@ -51,7 +51,8 @@ public class VocalProbeActivity extends Activity {
         TextView how = new TextView(this);
         how.setTextSize(15f);
         how.setText("1. Start a song in Spotify or YouTube Music first.\n2. Tap a Start button and accept Android's \"start recording\" question.\n"
-                + "3. Watch \"captured now\": silent while the song plays means that app blocks capture.");
+                + "3. Watch \"captured peak now\": silent while the song plays means that app blocks capture.\n"
+                + "Beep buttons play a plain tone with no capture, to see if our sound is audible next to the song.");
         root.addView(how);
 
         alarm = new CheckBox(this);
@@ -63,6 +64,13 @@ public class VocalProbeActivity extends Activity {
         row.addView(button("Start pass-through", () -> begin(false)), weight());
         row.addView(button("Stop", this::stopNow), weight());
         root.addView(row);
+        focusBox = new CheckBox(this);
+        focusBox.setText("Ask for audio focus during the beep (this may pause YouTube Music)");
+        root.addView(focusBox);
+        LinearLayout tones = new LinearLayout(this);
+        tones.addView(button("Beep: media stream", () -> VocalTone.play(this, false, focusBox.isChecked())), weight());
+        tones.addView(button("Beep: alarm stream", () -> VocalTone.play(this, true, focusBox.isChecked())), weight());
+        root.addView(tones);
         root.addView(button("Copy report and add to log", this::copyAndLog));
 
         out = new TextView(this);
