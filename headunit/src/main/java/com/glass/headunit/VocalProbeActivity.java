@@ -14,10 +14,12 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.ViewGroup;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -31,7 +33,8 @@ public class VocalProbeActivity extends Activity {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TextView out;
-    private CheckBox alarm, focusBox;
+    private CheckBox mute, delayed;
+    private Spinner usage, focusMode;
     private boolean pendingKaraoke = true;
 
     private final Runnable redraw = new Runnable() {
@@ -52,35 +55,35 @@ public class VocalProbeActivity extends Activity {
         how.setTextSize(15f);
         how.setText("1. Start a song in Spotify or YouTube Music first.\n2. Tap a Start button and accept Android's \"start recording\" question.\n"
                 + "3. Watch \"captured peak now\": silent while the song plays means that app blocks capture.\n"
-                + "Beep buttons play a plain tone with no capture, to see if our sound is audible next to the song.");
+                + "The Beep button plays a plain tone with no capture, to see if our sound is audible next to the song.");
         root.addView(how);
 
-        alarm = new CheckBox(this);
-        alarm.setText("Mute the media volume and play ours on the alarm stream (so the original is not heard)");
-        root.addView(alarm);
+        usage = spinner("Our sound as", VocalFocus.USAGES, root);
+        focusMode = spinner("Audio focus", VocalFocus.MODES, root);
+        delayed = new CheckBox(this);
+        delayed.setText("Accept delayed focus");
+        root.addView(delayed);
+        mute = new CheckBox(this);
+        mute.setText("Mute the media volume while running (only useful if ours is not on the media volume)");
+        root.addView(mute);
 
         LinearLayout row = new LinearLayout(this);
         row.addView(button("Start karaoke", () -> begin(true)), weight());
         row.addView(button("Start pass-through", () -> begin(false)), weight());
         row.addView(button("Stop", this::stopNow), weight());
         root.addView(row);
-        focusBox = new CheckBox(this);
-        focusBox.setText("Ask for audio focus during the beep (this may pause YouTube Music)");
-        root.addView(focusBox);
-        LinearLayout tones = new LinearLayout(this);
-        tones.addView(button("Beep: media stream", () -> VocalTone.play(this, false, focusBox.isChecked())), weight());
-        tones.addView(button("Beep: alarm stream", () -> VocalTone.play(this, true, focusBox.isChecked())), weight());
-        root.addView(tones);
+        root.addView(button("Beep with these settings", () -> VocalTone.play(this, usage.getSelectedItemPosition(),
+                focusMode.getSelectedItemPosition(), delayed.isChecked())));
         root.addView(button("Copy report and add to log", this::copyAndLog));
 
         out = new TextView(this);
         out.setTypeface(Typeface.MONOSPACE);
         out.setTextSize(12f);
         out.setTextIsSelectable(true);
-        ScrollView sv = new ScrollView(this);
-        sv.addView(out);
-        root.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        setContentView(root);
+        root.addView(out);
+        ScrollView sv = new ScrollView(this);   // the controls and the report scroll together: the unit's screen is short
+        sv.addView(root);
+        setContentView(sv);
     }
 
     @Override protected void onResume() { super.onResume(); handler.post(redraw); }
@@ -127,7 +130,10 @@ public class VocalProbeActivity extends Activity {
                 .putExtra(VocalProbeService.EXTRA_CODE, result)
                 .putExtra(VocalProbeService.EXTRA_DATA, data)
                 .putExtra(VocalProbeService.EXTRA_KARAOKE, pendingKaraoke)
-                .putExtra(VocalProbeService.EXTRA_ALARM, alarm.isChecked());
+                .putExtra(VocalProbeService.EXTRA_USAGE, usage.getSelectedItemPosition())
+                .putExtra(VocalProbeService.EXTRA_FOCUS, focusMode.getSelectedItemPosition())
+                .putExtra(VocalProbeService.EXTRA_DELAYED, delayed.isChecked())
+                .putExtra(VocalProbeService.EXTRA_MUTE, mute.isChecked());
         try { startForegroundService(i); }
         catch (RuntimeException e) { VocalProbe.step("FAILED to start the test service: " + e); }
     }
@@ -142,6 +148,16 @@ public class VocalProbeActivity extends Activity {
         ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
         cm.setPrimaryClip(ClipData.newPlainText("Karaoke test", text));
         Toast.makeText(this, "Copied, and added to the log", Toast.LENGTH_SHORT).show();
+    }
+
+    private Spinner spinner(String label, String[] items, LinearLayout root) {
+        TextView t = new TextView(this);
+        t.setText(label);
+        root.addView(t);
+        Spinner sp = new Spinner(this);
+        sp.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, items));
+        root.addView(sp);
+        return sp;
     }
 
     private LinearLayout.LayoutParams weight() { return new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f); }

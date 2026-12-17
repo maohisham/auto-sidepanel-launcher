@@ -30,7 +30,7 @@ import android.os.SystemClock;
  */
 public class VocalProbeService extends Service {
 
-    static final String EXTRA_CODE = "code", EXTRA_DATA = "data", EXTRA_KARAOKE = "karaoke", EXTRA_ALARM = "alarm";
+    static final String EXTRA_CODE = "code", EXTRA_DATA = "data", EXTRA_KARAOKE = "karaoke", EXTRA_USAGE = "usage", EXTRA_FOCUS = "focus", EXTRA_DELAYED = "delayed", EXTRA_MUTE = "mute";
     private static final String CHANNEL = "karaoke_test";
     private static final int NOTE_ID = 7311, RATE = 44100;
 
@@ -66,15 +66,17 @@ public class VocalProbeService extends Service {
         final int code = i.getIntExtra(EXTRA_CODE, 0);
         final Intent data = i.getParcelableExtra(EXTRA_DATA);
         final boolean karaoke = i.getBooleanExtra(EXTRA_KARAOKE, true);
-        final boolean alarm = i.getBooleanExtra(EXTRA_ALARM, false);
-        VocalProbe.mode = (karaoke ? "karaoke" : "pass-through") + (alarm ? ", alarm stream, media muted" : "");
-        VocalProbe.outStream = alarm ? 1 : 0;
-        worker = new Thread(() -> run(code, data, karaoke, alarm), "karaoke-test");
+        final int usage = i.getIntExtra(EXTRA_USAGE, 0), focusMode = i.getIntExtra(EXTRA_FOCUS, 0);
+        final boolean delayed = i.getBooleanExtra(EXTRA_DELAYED, false), mute = i.getBooleanExtra(EXTRA_MUTE, false);
+        VocalProbe.mode = (karaoke ? "karaoke" : "pass-through") + (mute ? ", media volume muted" : "");
+        VocalProbe.outName = VocalFocus.USAGES[usage] + " usage, focus: " + VocalFocus.MODES[focusMode] + (delayed ? " (delayed ok)" : "");
+        worker = new Thread(() -> run(code, data, karaoke, usage, focusMode, delayed, mute), "karaoke-test");
         worker.start();
         return START_NOT_STICKY;
     }
 
-    private void run(int code, Intent data, boolean karaoke, boolean alarm) {
+    private void run(int code, Intent data, boolean karaoke, int usage, int focusMode, boolean delayed, boolean mute) {
+        VocalFocus focus = null;
         AudioRecord rec = null;
         AudioTrack track = null;
         try {
@@ -100,9 +102,7 @@ public class VocalProbeService extends Service {
             VocalProbe.recBufferMs = (int) (recBytes / 4 * 1000L / RATE);
             VocalProbe.step("AudioRecord (playback capture) created, buffer " + VocalProbe.recBufferMs + " ms");
 
-            AudioAttributes out = new AudioAttributes.Builder()
-                    .setUsage(alarm ? AudioAttributes.USAGE_ALARM : AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build();
+            AudioAttributes out = VocalFocus.attrs(usage);
             AudioFormat outFmt = new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                     .setSampleRate(RATE).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build();
             int trackBytes = Math.max(AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT), 4096);
@@ -111,7 +111,7 @@ public class VocalProbeService extends Service {
             VocalProbe.trackBufferMs = (int) (track.getBufferSizeInFrames() * 1000L / RATE);
 
             AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
-            if (alarm) {
+            if (mute) {
                 savedMusicVolume = am.getStreamVolume(AudioManager.STREAM_MUSIC);
                 am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0);
                 VocalProbe.step("media volume " + savedMusicVolume + " -> " + am.getStreamVolume(AudioManager.STREAM_MUSIC)
@@ -120,6 +120,10 @@ public class VocalProbeService extends Service {
 
             rec.startRecording();
             if (rec.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) { VocalProbe.step("FAILED: capture would not start"); return; }
+            long focusAt = 0;
+            focus = VocalFocus.acquire(this, focusMode, usage, delayed, "karaoke");
+            if (focus != null) focusAt = SystemClock.elapsedRealtime();
+            boolean focusChecked = focus == null;
             track.play();
             VocalProbe.running = true;
             VocalProbe.step("capturing and playing; now start a song in the other app");
@@ -138,6 +142,11 @@ public class VocalProbeService extends Service {
                 if (n < 0) { VocalProbe.step("FAILED: capture read error " + n); break; }
                 if (n == 0) continue;
                 VocalProbe.framesRead += n / 2;
+                if (!focusChecked && t0 - focusAt > 3000) {
+                    focusChecked = true;
+                    VocalProbe.step("3 s after focus: source still captured at " + VocalProbe.db(VocalProbe.peakNow)
+                            + ", silent for " + VocalProbe.silentMs / 1000 + " s (silent = the other app paused or ducked to nothing)");
+                }
                 int p = VocalFilter.peak(buf, n);
                 if (p > 0) { silentSince = t0; VocalProbe.everLoudAt = System.currentTimeMillis(); }
                 VocalProbe.silentMs = t0 - silentSince;
@@ -179,6 +188,7 @@ public class VocalProbeService extends Service {
         } catch (RuntimeException e) {
             VocalProbe.step("FAILED: " + e);
         } finally {
+            if (focus != null) focus.release();
             if (rec != null) { try { rec.stop(); } catch (RuntimeException ignored) { } rec.release(); }
             if (track != null) { try { track.stop(); } catch (RuntimeException ignored) { } track.release(); }
             VocalProbe.running = false;

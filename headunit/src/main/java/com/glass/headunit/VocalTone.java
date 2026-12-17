@@ -2,7 +2,6 @@ package com.glass.headunit;
 
 import android.content.Context;
 import android.media.AudioAttributes;
-import android.media.AudioFocusRequest;
 import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioTimestamp;
@@ -19,24 +18,18 @@ final class VocalTone {
     private VocalTone() { }
 
     /** Runs on its own thread; every result goes to the steps list on the test page. */
-    static void play(Context c, boolean alarm, boolean focus) {
-        new Thread(() -> run(c.getApplicationContext(), alarm, focus), "karaoke-tone").start();
+    static void play(Context c, int usage, int focusMode, boolean delayed) {
+        new Thread(() -> run(c.getApplicationContext(), usage, focusMode, delayed), "karaoke-tone").start();
     }
 
-    private static void run(Context c, boolean alarm, boolean focus) {
-        String name = alarm ? "alarm stream" : "media stream";
+    private static void run(Context c, int usage, int focusMode, boolean delayed) {
+        String name = VocalFocus.USAGES[usage] + " usage";
         AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
-        AudioFocusRequest req = null;
+        VocalFocus focus = null;
         AudioTrack track = null;
         try {
-            AudioAttributes attrs = new AudioAttributes.Builder()
-                    .setUsage(alarm ? AudioAttributes.USAGE_ALARM : AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build();
-            if (focus) {
-                req = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-                        .setAudioAttributes(attrs).setOnAudioFocusChangeListener(ch -> { }).build();
-                VocalProbe.step("tone: focus request " + (am.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED ? "granted" : "REFUSED"));
-            }
+            AudioAttributes attrs = VocalFocus.attrs(usage);
+            focus = VocalFocus.acquire(c, focusMode, usage, delayed, "tone");
             short[] pcm = new short[RATE * 2 * 2];   // 2 s stereo
             for (int i = 0; i < RATE * 2; i++) {
                 short v = (short) (Math.sin(2 * Math.PI * 440.0 * i / RATE) * 9000);
@@ -63,7 +56,7 @@ final class VocalTone {
             VocalProbe.step("tone: FAILED " + e);
         } finally {
             if (track != null) { try { track.stop(); } catch (RuntimeException ignored) { } track.release(); }
-            if (req != null) am.abandonAudioFocusRequest(req);
+            if (focus != null) focus.release();
         }
     }
 }

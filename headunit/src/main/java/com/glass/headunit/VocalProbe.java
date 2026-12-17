@@ -33,7 +33,7 @@ final class VocalProbe {
     static volatile int queuedMs = -1;    // frames written but not yet played, from AudioTrack.getTimestamp
     static volatile int underruns;
     static volatile int maxLoopMs;
-    static volatile int outStream;        // 0 media, 1 alarm
+    static volatile String outName = "";
     static volatile String stopReason = "";
     static volatile int rmsRaw, zeroPct, dc;   // of the last ~0.5 s of captured samples: average level, share of exact zeros, DC offset
     static volatile String sampleDump = "", trackRoute = "?", recRoute = "?";
@@ -95,7 +95,7 @@ final class VocalProbe {
                 .append(", underruns: ").append(underruns).append(", slowest loop: ").append(maxLoopMs).append(" ms\n");
         sb.append("added delay (buffers): capture ").append(recBufferMs).append(" ms + playback ").append(trackBufferMs).append(" ms");
         if (queuedMs >= 0) sb.append(", queued now ").append(queuedMs).append(" ms");
-        sb.append("\nour output: ").append(outStream == 1 ? "alarm stream" : "media stream").append('\n');
+        sb.append("\nour output: ").append(outName).append('\n');
         sb.append("volumes: music ").append(vol(c, AudioManager.STREAM_MUSIC)).append(", alarm ").append(vol(c, AudioManager.STREAM_ALARM)).append('\n');
         sb.append(players(c));
         sb.append(effects());
