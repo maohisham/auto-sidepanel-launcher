@@ -901,6 +901,7 @@ final class SettingsPages {
         callCard(box);
         box.addView(w.bigButton("Bluetooth scan (for tyre sensors)", () -> a.startActivity(new Intent(a, BleScanActivity.class))));
         box.addView(w.bigButton("Calls and messages check (phone heads-up test)", () -> a.startActivity(new Intent(a, CallMsgCheckActivity.class))));
+        box.addView(w.bigButton("Karaoke test (can vocals be removed from streaming apps?)", () -> a.startActivity(new Intent(a, VocalProbeActivity.class))));
         box.addView(w.bigButton("Open the log", () -> a.startActivity(new Intent(a, LogActivity.class))));
     }
 

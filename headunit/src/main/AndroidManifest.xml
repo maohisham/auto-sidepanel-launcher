@@ -28,6 +28,9 @@
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <!-- Only asked for if the user taps "Test message events" on that page; message text is never read. -->
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <!-- Setup > Karaoke test: capturing other apps' audio needs the microphone permission plus Android's own "start recording" question. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
 
     <!-- Lets the panel see the real players and their media browser services. -->
@@ -148,6 +151,11 @@
             android:label="Bluetooth scan" />
 
         <activity
+            android:name=".VocalProbeActivity"
+            android:exported="false"
+            android:label="Karaoke test" />
+
+        <activity
             android:name=".CallMsgCheckActivity"
             android:exported="false"
             android:label="Calls and messages check" />
@@ -211,6 +219,11 @@
             android:name=".RadioService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <service
+            android:name=".VocalProbeService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
 
         <service
             android:name=".BubbleService"
