@@ -560,10 +560,13 @@ public class PanelActivity extends Activity {
     private void showWeather() {
         if (weatherScreen != null) return;
         Weather.Data w = panel.weather();
-        weatherScreen = new WeatherScreen(this, panel.isDark(), panel.textSize(), panel.mode(), w == null ? "" : w.city, forecast, this::hideWeather);
+        weatherScreen = new WeatherScreen(this, panel.isDark(), panel.textSize(), panel.mode(), w == null ? "" : w.city, forecast, forecastOld(), this::hideWeather);
         root.addView(weatherScreen, new android.widget.FrameLayout.LayoutParams(-1, -1));
         syncBar();
     }
+
+    /** "" for a fresh forecast, else how old the saved one is. */
+    private String forecastOld() { return DataAge.note(Cache.forecastAt(this), System.currentTimeMillis()); }
 
     private void hideWeather() {
         if (weatherScreen == null) return;
@@ -720,7 +723,7 @@ public class PanelActivity extends Activity {
         controller = new PanelController(this, (p, w, off, loc) -> { onData(p, w); panel.showData(p, w, off, loc); });
         checkSummary();
         fetchFuelPricesIfDue();
-        controller.setForecastListener(f -> { forecast = f; if (weatherScreen != null) weatherScreen.setForecast(f); updateRain(); });
+        controller.setForecastListener(f -> { forecast = f; if (weatherScreen != null) weatherScreen.setForecast(f, forecastOld()); updateRain(); });
         panel.setControls(new PanelView.Controls() {
             @Override public void play() { follower.play(); }
             @Override public void pause() { follower.pause(); }

@@ -22,7 +22,7 @@ final class WeatherScreen extends LinearLayout {
     private final String city;
     private final LinearLayout body;
 
-    WeatherScreen(Context ctx, boolean dark, int textSize, PanelMode mode, String city, Forecast forecast, Runnable onClose) {
+    WeatherScreen(Context ctx, boolean dark, int textSize, PanelMode mode, String city, Forecast forecast, String forecastOld, Runnable onClose) {
         super(ctx);
         this.dark = dark;
         this.textSize = textSize;
@@ -53,7 +53,7 @@ final class WeatherScreen extends LinearLayout {
         sv.setVerticalScrollBarEnabled(false);
         sv.addView(body);
         addView(sv, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
-        setForecast(forecast);
+        setForecast(forecast, forecastOld);
     }
 
     private TextView text(String s, float baseSp, boolean bold, int color) {
@@ -81,7 +81,10 @@ final class WeatherScreen extends LinearLayout {
     }
 
     /** Rebuilds the screen for a new forecast (it can arrive while the screen is open). */
-    void setForecast(Forecast f) {
+    void setForecast(Forecast f) { setForecast(f, ""); }
+
+    /** old is "" for a fresh forecast, or how old a saved one is, such as "3 h ago". */
+    void setForecast(Forecast f, String old) {
         Context ctx = getContext();
         int fg = PanelStyle.fg(dark), dim = PanelStyle.dim(dark);
         body.removeAllViews();
@@ -90,6 +93,8 @@ final class WeatherScreen extends LinearLayout {
             body.addView(text("It needs the unit's internet connection and a location.", 14, false, dim), gap(6));
             return;
         }
+
+        if (!old.isEmpty()) body.addView(text("Saved forecast, updated " + old, 13, false, dim), gap(12));
 
         // now
         LinearLayout now = card();
