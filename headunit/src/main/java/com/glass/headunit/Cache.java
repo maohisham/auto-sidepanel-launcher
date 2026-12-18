@@ -69,6 +69,7 @@ final class Cache {
 
     static void savePrayer(Context c, Prayer.Data d) {
         prefs(c).edit().putString("prayer", toJson(d)).putString("prayerDay", today()).apply();
+        AzanAlarm.schedule(c);   // the azan follows the newest times
     }
 
     static Prayer.Data loadPrayer(Context c) {

@@ -21,6 +21,16 @@ final class Settings {
     void setTextSize(int v) { sp.edit().putInt("textSize", Math.max(0, Math.min(2, v))).apply(); }
 
     /** 0 follow the unit, 1 light, 2 dark, 3 sun (dark from Maghrib to Syuruk). */
+    /** Play the azan when a prayer time arrives (on by default). */
+    boolean azan() { return sp.getBoolean("azan", true); }
+    void setAzan(boolean v) { sp.edit().putBoolean("azan", v).apply(); }
+    /** Whether that prayer (Subuh, Zohor, Asar, Maghrib, Isyak) gets an azan; all on by default. */
+    boolean azanPrayer(String name) { return sp.getBoolean("azan_" + name, true); }
+    void setAzanPrayer(String name, boolean v) { sp.edit().putBoolean("azan_" + name, v).apply(); }
+    /** How loud the azan plays, as a share of the media volume range: 10 to 100, 50 by default. Never lowers the volume. */
+    int azanVolume() { return sp.getInt("azanVolume", 50); }
+    void setAzanVolume(int pct) { sp.edit().putInt("azanVolume", Math.max(10, Math.min(100, pct))).apply(); }
+
     /** The radio station last seen and its logo's id, kept so the name survives a restart of the app. */
     String radioStation() { return sp.getString("radioStation", ""); }
     String radioStationLogo() { return sp.getString("radioStationLogo", ""); }
