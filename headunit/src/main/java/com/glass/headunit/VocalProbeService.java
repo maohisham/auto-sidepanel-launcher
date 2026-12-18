@@ -34,7 +34,7 @@ public class VocalProbeService extends Service {
     private static final String CHANNEL = "karaoke_test";
     private static final int NOTE_ID = 7311, RATE = 44100;
 
-    private volatile boolean stop;
+    private volatile boolean stop, ending;
     private Thread worker;
     private MediaProjection projection;
     private int savedMusicVolume = -1;
@@ -76,6 +76,7 @@ public class VocalProbeService extends Service {
     }
 
     private void run(int code, Intent data, boolean karaoke, int usage, int focusMode, boolean delayed, boolean mute) {
+        int rate = RATE;
         VocalFocus focus = null;
         AudioRecord rec = null;
         AudioTrack track = null;
@@ -84,31 +85,29 @@ public class VocalProbeService extends Service {
             projection = mpm.getMediaProjection(code, data);
             if (projection == null) { VocalProbe.step("FAILED: unit gave no MediaProjection"); return; }
             projection.registerCallback(new MediaProjection.Callback() {
-                @Override public void onStop() { VocalProbe.step("projection was stopped by Android"); stop = true; }
+                @Override public void onStop() { if (!ending) VocalProbe.step("projection was stopped by Android"); stop = true; }
             }, new Handler(Looper.getMainLooper()));   // null would need a Looper on this worker thread, which it has not got
             VocalProbe.step("MediaProjection granted");
 
-            AudioPlaybackCaptureConfiguration cfg = new AudioPlaybackCaptureConfiguration.Builder(projection)
-                    .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
-                    .addMatchingUsage(AudioAttributes.USAGE_GAME)
-                    .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
-                    .excludeUid(Process.myUid())   // never capture our own output (or our radio): no feedback loop
-                    .build();
-            AudioFormat in = new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                    .setSampleRate(RATE).setChannelMask(AudioFormat.CHANNEL_IN_STEREO).build();
-            int recBytes = Math.max(AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_STEREO, AudioFormat.ENCODING_PCM_16BIT), 4096);
-            rec = new AudioRecord.Builder().setAudioFormat(in).setAudioPlaybackCaptureConfig(cfg).setBufferSizeInBytes(recBytes).build();
-            if (rec.getState() != AudioRecord.STATE_INITIALIZED) { VocalProbe.step("FAILED: AudioRecord did not initialise"); return; }
-            VocalProbe.recBufferMs = (int) (recBytes / 4 * 1000L / RATE);
-            VocalProbe.step("AudioRecord (playback capture) created, buffer " + VocalProbe.recBufferMs + " ms");
+            VocalProbe.step(appOps());
+            // This unit family differs: the first one captured at 44.1 kHz; the Android 15 one may only take 48 kHz or fewer usages.
+            int[][] tries = {{44100, 0, 1}, {48000, 0, 1}, {48000, 1, 1}, {48000, 1, 0}};   // rate, media usage only, exclude our own uid
+            for (int[] t : tries) {
+                rec = openCapture(t[0], t[1] == 1, t[2] == 1);
+                if (rec != null) { rate = t[0]; break; }
+            }
+            if (rec == null) { VocalProbe.step("FAILED: no capture variant would start; see the lines above for each"); return; }
+            int recBytes = Math.max(AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_STEREO, AudioFormat.ENCODING_PCM_16BIT), 4096);
+            VocalProbe.recBufferMs = (int) (recBytes / 4 * 1000L / rate);
+            VocalProbe.step("capture is recording at " + rate + " Hz, buffer " + VocalProbe.recBufferMs + " ms");
 
             AudioAttributes out = VocalFocus.attrs(usage);
             AudioFormat outFmt = new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                    .setSampleRate(RATE).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build();
-            int trackBytes = Math.max(AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT), 4096);
+                    .setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build();
+            int trackBytes = Math.max(AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT), 4096);
             track = new AudioTrack.Builder().setAudioAttributes(out).setAudioFormat(outFmt).setBufferSizeInBytes(trackBytes)
                     .setTransferMode(AudioTrack.MODE_STREAM).setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY).build();
-            VocalProbe.trackBufferMs = (int) (track.getBufferSizeInFrames() * 1000L / RATE);
+            VocalProbe.trackBufferMs = (int) (track.getBufferSizeInFrames() * 1000L / rate);
 
             AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
             if (mute) {
@@ -118,8 +117,6 @@ public class VocalProbeService extends Service {
                         + " (the unit may refuse or have its own volume)");
             }
 
-            rec.startRecording();
-            if (rec.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) { VocalProbe.step("FAILED: capture would not start"); return; }
             long focusAt = 0;
             focus = VocalFocus.acquire(this, focusMode, usage, delayed, "karaoke");
             if (focus != null) focusAt = SystemClock.elapsedRealtime();
@@ -128,7 +125,7 @@ public class VocalProbeService extends Service {
             VocalProbe.running = true;
             VocalProbe.step("capturing and playing; now start a song in the other app");
 
-            VocalFilter filter = new VocalFilter(RATE, 120f);
+            VocalFilter filter = new VocalFilter(rate, 120f);
             short[] buf = new short[1024 * 2];
             AudioTimestamp ts = new AudioTimestamp();
             long lastPeakReset = SystemClock.elapsedRealtime(), lastLoop = lastPeakReset, written = 0, silentSince = lastPeakReset;
@@ -153,7 +150,7 @@ public class VocalProbeService extends Service {
                 windowPeak = Math.max(windowPeak, p);
                 for (int k = 0; k < n; k++) { int v = buf[k]; sumSq += (double) v * v; sum += v; if (v == 0) zeros++; }
                 cnt += n;
-                if (!dumped && (p > 0 || VocalProbe.framesRead > RATE * 3L)) {
+                if (!dumped && (p > 0 || VocalProbe.framesRead > rate * 3L)) {
                     dumped = true;
                     StringBuilder d = new StringBuilder();
                     for (int k = 0; k < 12 && k < n; k++) d.append(buf[k]).append(' ');
@@ -178,7 +175,7 @@ public class VocalProbeService extends Service {
                 if (w > 0) { written += w / 2; VocalProbe.framesWritten = written; }
                 VocalProbe.underruns = track.getUnderrunCount();
                 if (track.getTimestamp(ts)) VocalProbe.playedFrames = ts.framePosition;
-                if (track.getTimestamp(ts)) VocalProbe.queuedMs = (int) Math.max(0, (written - ts.framePosition) * 1000L / RATE);
+                if (track.getTimestamp(ts)) VocalProbe.queuedMs = (int) Math.max(0, (written - ts.framePosition) * 1000L / rate);
                 long took = SystemClock.elapsedRealtime() - lastLoop;
                 lastLoop = SystemClock.elapsedRealtime();
                 VocalProbe.maxLoopMs = (int) Math.max(VocalProbe.maxLoopMs, took);
@@ -193,11 +190,58 @@ public class VocalProbeService extends Service {
             if (track != null) { try { track.stop(); } catch (RuntimeException ignored) { } track.release(); }
             VocalProbe.running = false;
             restoreVolume();
+            ending = true;   // our own stop below calls the callback; do not blame Android for it
             if (projection != null) { try { projection.stop(); } catch (RuntimeException ignored) { } }
             VocalProbe.step("test ended");
             stopForeground(STOP_FOREGROUND_REMOVE);
             stopSelf();
         }
+    }
+
+    /** One capture attempt. Returns a recording AudioRecord, or null after logging exactly why it did not work. */
+    private AudioRecord openCapture(int rateHz, boolean mediaOnly, boolean excludeSelf) {
+        String tag = "capture " + rateHz + " Hz, " + (mediaOnly ? "media usage only" : "media+game+unknown") + (excludeSelf ? "" : ", not excluding our uid");
+        AudioRecord r = null;
+        try {
+            AudioPlaybackCaptureConfiguration.Builder cb = new AudioPlaybackCaptureConfiguration.Builder(projection)
+                    .addMatchingUsage(AudioAttributes.USAGE_MEDIA);
+            if (!mediaOnly) cb.addMatchingUsage(AudioAttributes.USAGE_GAME).addMatchingUsage(AudioAttributes.USAGE_UNKNOWN);
+            if (excludeSelf) cb.excludeUid(Process.myUid());   // never capture our own output (or our radio): no feedback loop
+            AudioFormat in = new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(rateHz).setChannelMask(AudioFormat.CHANNEL_IN_STEREO).build();
+            int bytes = Math.max(AudioRecord.getMinBufferSize(rateHz, AudioFormat.CHANNEL_IN_STEREO, AudioFormat.ENCODING_PCM_16BIT), 4096);
+            r = new AudioRecord.Builder().setAudioFormat(in).setAudioPlaybackCaptureConfig(cb.build()).setBufferSizeInBytes(bytes).build();
+            if (r.getState() != AudioRecord.STATE_INITIALIZED) {
+                VocalProbe.step(tag + ": did not initialise (state " + r.getState() + ")");
+                r.release();
+                return null;
+            }
+            r.startRecording();
+            long end = SystemClock.elapsedRealtime() + 1500;
+            while (r.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING && SystemClock.elapsedRealtime() < end) SystemClock.sleep(50);
+            if (r.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
+                VocalProbe.step(tag + ": startRecording gave state " + r.getRecordingState() + " after 1.5 s (1 = stopped), record state " + r.getState());
+                r.release();
+                return null;
+            }
+            VocalProbe.step(tag + ": recording");
+            return r;
+        } catch (RuntimeException e) {
+            VocalProbe.step(tag + ": " + e.getClass().getSimpleName() + ": " + e.getMessage());
+            if (r != null) { try { r.release(); } catch (RuntimeException ignored) { } }
+            return null;
+        }
+    }
+
+    /** What Android says about our right to record: the permission and the app-op behind it. */
+    private String appOps() {
+        String perm = checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED ? "granted" : "NOT granted";
+        String op;
+        try {
+            int m = getSystemService(android.app.AppOpsManager.class).unsafeCheckOpNoThrow(android.app.AppOpsManager.OPSTR_RECORD_AUDIO, Process.myUid(), getPackageName());
+            op = m == android.app.AppOpsManager.MODE_ALLOWED ? "allowed" : "mode " + m + " (0 allowed, 1 ignored, 2 errored, 4 foreground only)";
+        } catch (RuntimeException e) { op = "unreadable"; }
+        return "record-audio permission " + perm + ", app-op " + op;
     }
 
     private void restoreVolume() {
