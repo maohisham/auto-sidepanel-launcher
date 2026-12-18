@@ -1101,7 +1101,10 @@ final class PanelView extends LinearLayout {
     private void bindWeather() {
         if (weatherTemp == null) return;
         if (weather == null) { weatherTemp.setText(""); weatherPlace.setText(""); return; }
-        String[] p = WeatherLine.parts(Math.round(weather.tempC) + "°C", rainLine != null ? rainLine : weather.city);
+        String place = rainLine != null ? rainLine : weather.city;
+        String old = offline ? DataAge.note(weather.at, System.currentTimeMillis()) : "";   // only when it could not be refreshed
+        if (!old.isEmpty()) place = place.isEmpty() ? old : place + " · " + old;
+        String[] p = WeatherLine.parts(Math.round(weather.tempC) + "°C", place);
         String temp = weather.emoji + " " + p[0];
         if (!temp.contentEquals(weatherTemp.getText())) weatherTemp.setText(temp);
         if (!p[1].contentEquals(weatherPlace.getText())) weatherPlace.setText(p[1]);

@@ -14,7 +14,6 @@ final class PanelController {
     interface Listener { void onData(Prayer.Data p, Weather.Data w, boolean offline, boolean locationMissing); }
 
     private static final long CHECK_MS = 60_000L;
-    private static final long RETRY_MS = 120_000L;
 
     interface ForecastListener { void onForecast(Forecast f); }
 
@@ -27,7 +26,8 @@ final class PanelController {
     private Prayer.Data prayer;
     private Weather.Data weather;
     private final FetchQueue queue = new FetchQueue();
-    private boolean offline, started;
+    private boolean offline, retrying, started;
+    private int failures;
     private long weatherAt, retryAt;
     private String lastManual = "";
 
@@ -35,7 +35,7 @@ final class PanelController {
         @Override public void run() {
             boolean manualChanged = !Settings.of(ctx).manualZone().equals(lastManual);
             if (RefreshPolicy.shouldRefresh(System.currentTimeMillis(), prayer != null, Cache.prayerIsFromToday(ctx),
-                    weatherAt, offline, retryAt, manualChanged)) refreshNow();
+                    weatherAt, retrying, retryAt, manualChanged)) refreshNow();
             main.postDelayed(this, CHECK_MS);
         }
     };
@@ -92,15 +92,21 @@ final class PanelController {
             final Forecast fc = raw == null ? null : ForecastParser.parse(raw.forecast, raw.air, System.currentTimeMillis());
             main.post(() -> {
                 if (fc != null) {
-                    forecast = fc;
                     Cache.saveForecast(ctx, raw);
-                    if (forecastListener != null) forecastListener.onForecast(fc);
+                    Forecast merged = Cache.loadForecast(ctx);   // keeps the last good air quality when this fetch had none
+                    forecast = merged != null ? merged : fc;
+                    if (forecastListener != null) forecastListener.onForecast(forecast);
                 }
                 if (p != null) { prayer = p; Cache.savePrayer(ctx, p); }
                 if (w != null) { weather = w; weatherAt = System.currentTimeMillis(); Cache.saveWeather(ctx, w); }
-                offline = p == null || w == null;
-                retryAt = offline ? System.currentTimeMillis() + RETRY_MS : 0;
-                if (offline) Spike.log("offline: some data could not be refreshed, retrying in 120 s");
+                // the "offline" note on the panel is for the main data; a missing air quality alone is retried quietly
+                offline = p == null || w == null || raw == null;
+                retrying = offline || raw.air == null;
+                failures = retrying ? failures + 1 : 0;
+                long wait = retrying ? RefreshPolicy.retryDelayMs(failures) : 0;
+                retryAt = retrying ? System.currentTimeMillis() + wait : 0;
+                if (retrying) Spike.log((offline ? "offline: some data could not be refreshed" : "air quality missing")
+                        + ", showing the saved copy, retrying in " + wait / 60_000L + " min");
                 publish();
                 double[] next = queue.finished();
                 if (next != null) startFetch(next[0], next[1]);

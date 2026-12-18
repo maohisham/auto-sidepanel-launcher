@@ -1,5 +1,6 @@
 package com.glass.headunit;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -37,5 +38,15 @@ public class RefreshPolicyTest {
     @Test
     public void changingTheManualZoneRefreshesAtOnce() {
         assertTrue(RefreshPolicy.shouldRefresh(NOW, true, true, NOW - MIN, false, 0, true));
+    }
+
+    @Test
+    public void retriesBackOffThenSettleAtFifteenMinutes() {
+        assertEquals(2 * MIN, RefreshPolicy.retryDelayMs(1));
+        assertEquals(4 * MIN, RefreshPolicy.retryDelayMs(2));
+        assertEquals(8 * MIN, RefreshPolicy.retryDelayMs(3));
+        assertEquals(15 * MIN, RefreshPolicy.retryDelayMs(4));
+        assertEquals(15 * MIN, RefreshPolicy.retryDelayMs(50));
+        assertEquals(2 * MIN, RefreshPolicy.retryDelayMs(0));
     }
 }

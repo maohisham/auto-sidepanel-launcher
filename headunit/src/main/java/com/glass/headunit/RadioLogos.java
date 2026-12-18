@@ -59,6 +59,7 @@ final class RadioLogos {
         Bitmap b = MEMORY.get(url);
         if (b != null) return b;
         File f = new File(dir(ctx), fileName(url));
+        if (!f.exists()) f = new File(new File(ctx.getCacheDir(), "radio-logos"), fileName(url));   // where earlier versions kept them
         if (!f.exists()) return null;
         b = decode(f);
         if (b != null) MEMORY.put(url, b);
@@ -89,7 +90,7 @@ final class RadioLogos {
     private static synchronized void markFailed(String url) { FAILED.put(url, System.currentTimeMillis()); }
 
     private static File dir(Context ctx) {
-        File d = new File(ctx.getCacheDir(), "radio-logos");
+        File d = new File(ctx.getApplicationContext().getFilesDir(), "radio-logos");   // not the cache dir: the system may empty that when storage is low
         if (!d.exists()) d.mkdirs();
         return d;
     }

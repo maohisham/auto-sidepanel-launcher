@@ -85,7 +85,9 @@ final class Cache {
 
     static Weather.Data loadWeather(Context c) {
         String s = prefs(c).getString("weather", null);
-        return s == null ? null : weatherFromJson(s);
+        Weather.Data w = s == null ? null : weatherFromJson(s);
+        if (w != null) w.at = weatherAt(c);
+        return w;
     }
 
     /** When the saved weather was fetched, ms since the epoch, or 0. */
@@ -93,14 +95,23 @@ final class Cache {
 
     /** Saves the forecast and air quality answers as received, so they can be read again after a restart. */
     static void saveForecast(Context c, ForecastFetcher.Raw raw) {
-        prefs(c).edit().putString("forecastRaw", raw.forecast).putString("airRaw", raw.air == null ? "" : raw.air).apply();
+        long now = System.currentTimeMillis();
+        SharedPreferences.Editor e = prefs(c).edit().putString("forecastRaw", raw.forecast).putLong("forecastAt", now);
+        // an air quality answer that failed this time must not wipe the last good one
+        if (raw.air != null) e.putString("airRaw", raw.air).putLong("airAt", now);
+        e.apply();
     }
+
+    /** When the saved forecast was fetched, ms since the epoch, or 0. */
+    static long forecastAt(Context c) { return prefs(c).getLong("forecastAt", 0); }
 
     /** The saved forecast read as of now (so its hour list starts at the current hour), or null. */
     static Forecast loadForecast(Context c) {
         String f = prefs(c).getString("forecastRaw", null);
         if (f == null) return null;
         String a = prefs(c).getString("airRaw", "");
-        return ForecastParser.parse(f, a.isEmpty() ? null : a, System.currentTimeMillis());
+        long now = System.currentTimeMillis();
+        boolean air = !a.isEmpty() && DataAge.airUsable(prefs(c).getLong("airAt", 0), now);
+        return ForecastParser.parse(f, air ? a : null, now);
     }
 }

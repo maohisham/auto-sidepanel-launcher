@@ -18,6 +18,7 @@ final class Weather {
         String emoji = "";
         String desc = "";
         String city = "";
+        long at;   // when it was fetched (ms since the epoch); 0 when not known
     }
 
     private static final String API = "https://api.open-meteo.com/v1/forecast?current=temperature_2m,weather_code&latitude=%s&longitude=%s";
@@ -36,6 +37,7 @@ final class Weather {
             d.emoji = emoji(code);
             d.desc = desc(code);
             d.city = city(ctx, lat, lon);
+            d.at = System.currentTimeMillis();
             Spike.log("weather: " + Math.round(d.tempC) + "°C " + d.desc + " in " + d.city);
             return d;
         } catch (Exception e) { Spike.log("weather: failed " + e.getMessage()); return null; }
