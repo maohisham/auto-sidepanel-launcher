@@ -220,6 +220,23 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
+        <!-- The azan: the alarm rings AzanReceiver, which starts AzanService to play the short clip. -->
+        <receiver
+            android:name=".AzanReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <service
+            android:name=".AzanService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
         <!-- The Quran player: streams Mishary Alafasy's recitation, started from the prayer page. -->
         <service
             android:name=".QuranService"

@@ -34,6 +34,15 @@ final class Settings {
     void setQuranLast(boolean v) { sp.edit().putBoolean("quranLast", v).apply(); }
     /** Where the audio files are (a folder address), when it differs from the built-in one. Not shown in Settings. */
     String quranBase() { return sp.getString("quranBase", ""); }
+    /** Play the azan when a prayer time arrives (on by default). */
+    boolean azan() { return sp.getBoolean("azan", true); }
+    void setAzan(boolean v) { sp.edit().putBoolean("azan", v).apply(); }
+    /** Whether that prayer (Subuh, Zohor, Asar, Maghrib, Isyak) gets an azan; all on by default. */
+    boolean azanPrayer(String name) { return sp.getBoolean("azan_" + name, true); }
+    void setAzanPrayer(String name, boolean v) { sp.edit().putBoolean("azan_" + name, v).apply(); }
+    /** How loud the azan plays, as a share of the media volume range: 10 to 100, 50 by default. Never lowers the volume. */
+    int azanVolume() { return sp.getInt("azanVolume", 50); }
+    void setAzanVolume(int pct) { sp.edit().putInt("azanVolume", Math.max(10, Math.min(100, pct))).apply(); }
 
     /** The radio station last seen and its logo's id, kept so the name survives a restart of the app. */
     String radioStation() { return sp.getString("radioStation", ""); }
