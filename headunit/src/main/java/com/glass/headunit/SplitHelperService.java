@@ -225,15 +225,31 @@ public class SplitHelperService extends AccessibilityService {
 
     /** The system animates the divider as the split opens: wait until two reads agree, so the drag starts on the divider itself. */
     private void settleThenMove(float previous, int tries, int attempt) {
+        // a fresh request (attempt 0, first read) supersedes any older chain still waiting: one chain moves the divider at a time
+        final int gen = (previous == -1f && tries == 0 && attempt == 0) ? ++moveGen : moveGen;
+        settleThenMove(previous, tries, attempt, gen);
+    }
+
+    private void settleThenMove(float previous, int tries, int attempt, int gen) {
         handler.postDelayed(() -> {
+            if (gen != moveGen) { Spike.log("helper: a newer divider move replaced this one"); return; }
             Rect d = dividerBounds();
             if (d == null) { Spike.log("helper: the divider went away, so the ratio was not set"); return; }
             Rect screen = screen();
             float c = screen.width() >= screen.height() ? d.exactCenterX() : d.exactCenterY();
-            if (!SplitPlan.isSettled(previous, c) && tries < 12) { settleThenMove(c, tries + 1, attempt); return; }
+            if (!SplitPlan.isSettled(previous, c) && tries < 12) { settleThenMove(c, tries + 1, attempt, gen); return; }
+            if (dragging) {
+                // a drag is still in the air: do not start another on top of it, ask for one more when it ends
+                moveAgain = true;
+                Spike.log("helper: the divider is already being dragged; will check it again afterwards");
+                return;
+            }
             moveDivider(Settings.of(this), attempt);
         }, 500);
     }
+
+    private int moveGen;
+    private boolean dragging, moveAgain;
 
     private void moveDivider(Settings s) { moveDivider(s, 0); }
 
@@ -281,10 +297,11 @@ public class SplitHelperService extends AccessibilityService {
         Rect d = dividerBounds();
         Rect p = panelBounds;
         Spike.log("helper: after the nudge, divider " + (d == null ? "gone" : d.toShortString()) + ", panel " + (p == null ? "not shown" : p.toShortString()));
-        // once the divider and the panel agree, the divider's place can be trusted: one ordinary move to the setting
-        // (attempt 1, so no second nudge); while they still disagree, leave it
-        if (d != null && p != null && !SplitPlan.outOfSync(d.exactCenterX(), p.left, p.right, screen().width(), p.centerX() > d.exactCenterX()))
-            handler.postDelayed(() -> settleThenMove(-1f, 0, 1), 1500);   // the unit is still settling right after the nudge
+        // once the divider and the panel agree (or the panel's window is not known, so there is nothing to compare), the
+        // divider's place can be trusted: one ordinary move to the setting (attempt 1, so no second nudge)
+        boolean panelOutOfSync = p != null && SplitPlan.outOfSync(d == null ? 0 : d.exactCenterX(), p.left, p.right, screen().width(), p.centerX() > (d == null ? 0 : d.exactCenterX()));
+        if (SplitPlan.moveAfterNudge(d != null, p != null, panelOutOfSync))
+            handler.postDelayed(() -> settleThenMove(-1f, 1, 1, moveGen), 1500);   // the unit is still settling right after the nudge
     }
 
     /** Moves the divider to the ratio right now when the screen is already split (used when Settings changes the ratio). */
@@ -450,7 +467,14 @@ public class SplitHelperService extends AccessibilityService {
      * before letting go: a release while still moving reads as a fling, and the unit carries the divider on to its next
      * snap position. done runs afterwards.
      */
-    void dragDivider(float fromFraction, float toFraction, Runnable done) {
+    void dragDivider(float fromFraction, float toFraction, Runnable doneAfter) {
+        dragging = true;
+        // when something asked for a move while this drag was in the air, that newer request replaces the follow-up
+        final Runnable done = () -> {
+            dragging = false;
+            if (moveAgain) { moveAgain = false; settleThenMove(-1f, 0, 0); return; }
+            if (doneAfter != null) doneAfter.run();
+        };
         Rect b = screen();
         float[] g = SplitPlan.drag(b.width(), b.height(), fromFraction, toFraction);
         Path p = new Path();
@@ -460,11 +484,11 @@ public class SplitHelperService extends AccessibilityService {
         GestureResultCallback finished = new GestureResultCallback() {
             @Override public void onCompleted(GestureDescription d) {
                 Spike.log(String.format(java.util.Locale.US, "helper: dragged the divider %.0f%% -> %.0f%%", fromFraction * 100, toFraction * 100));
-                if (done != null) handler.postDelayed(done, SETTLE_MS);
+                handler.postDelayed(done, SETTLE_MS);
             }
             @Override public void onCancelled(GestureDescription d) {
-                Spike.log("helper: the divider drag was cancelled");
-                if (done != null) handler.postDelayed(done, SETTLE_MS);
+                Spike.log("helper: the divider drag was cancelled; reading where the divider is before going on");
+                handler.postDelayed(done, SETTLE_MS);
             }
         };
         boolean sent = dispatchGesture(new GestureDescription.Builder().addStroke(move).build(), new GestureResultCallback() {
@@ -477,6 +501,6 @@ public class SplitHelperService extends AccessibilityService {
             }
             @Override public void onCancelled(GestureDescription d) { finished.onCancelled(d); }
         }, null);
-        if (!sent) { Spike.log("helper: the unit refused the divider gesture"); if (done != null) done.run(); }
+        if (!sent) { Spike.log("helper: the unit refused the divider gesture"); done.run(); }
     }
 }

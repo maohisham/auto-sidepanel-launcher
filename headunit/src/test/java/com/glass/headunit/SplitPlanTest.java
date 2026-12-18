@@ -270,4 +270,21 @@ public class SplitPlanTest {
         assertFalse(SplitPlan.swapByRelaunch(true, true, SplitPlan.MAX_SWAPS));
         assertFalse(SplitPlan.swapByRelaunch(true, true, 2));
     }
+
+    // ---- after a nudge: do not give up while the panel's window is unknown (18 Dec log, 09:27) ----
+
+    @Test public void aCancelledNudgeWithTheDividerStillThereGoesOnToTheSetting() {
+        // Settings opened in the panel and cancelled the drag: the panel's window was unknown, the divider sat at 70%
+        assertTrue(SplitPlan.moveAfterNudge(true, false, false));
+    }
+    @Test public void aNudgeIsFollowedByTheSettingWhenThePanelNowMeetsTheDivider() {
+        assertTrue(SplitPlan.moveAfterNudge(true, true, false));
+    }
+    @Test public void aPanelStillOutOfStepIsLeftAloneSoTheHelperDoesNotFightTheUnit() {
+        assertFalse(SplitPlan.moveAfterNudge(true, true, true));
+    }
+    @Test public void noDividerMeansNothingToMove() {
+        assertFalse(SplitPlan.moveAfterNudge(false, false, false));
+        assertFalse(SplitPlan.moveAfterNudge(false, true, false));
+    }
 }
