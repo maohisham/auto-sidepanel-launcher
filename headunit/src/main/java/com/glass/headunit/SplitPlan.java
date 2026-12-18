@@ -127,6 +127,16 @@ final class SplitPlan {
         return Math.abs(edge - dividerCenter) > screenW * 0.05f;
     }
 
+    /**
+     * After a nudge (a small drag so the unit sizes the panel again): whether to go on to the ordinary move to the
+     * setting. The divider must still be there. A panel window that is not known (the panel was covered, e.g. by Settings
+     * opening in it, which also cancels the drag) is nothing to wait for: the divider's place is read fresh and moved.
+     * Only a panel window that is known and still does not meet the divider is left alone, so the helper doesn't fight the unit.
+     */
+    static boolean moveAfterNudge(boolean dividerFound, boolean panelKnown, boolean panelOutOfSync) {
+        return dividerFound && !(panelKnown && panelOutOfSync);
+    }
+
     /** A side fix is not started within this long of the last one: the unit is still moving the windows. */
     static final long SIDE_FIX_GAP_MS = 30_000L;
 
