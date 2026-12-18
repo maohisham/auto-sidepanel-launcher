@@ -540,8 +540,31 @@ final class SettingsPages {
         zone.addView(w.note(s.manualZone().isEmpty() ? "Automatic: follows the GPS" : "Manual: " + s.manualZone()));
         zone.addView(w.bigButton("Choose a zone…", () -> a.startActivity(new Intent(a, ZonePickerActivity.class))));
         box.addView(zone);
+        azan(box);
         box.addView(w.switchRow("Start-of-drive summary", "A short card when the car starts; it goes away by itself", s.startSummary(), s::setStartSummary));
         box.addView(w.switchRow("Open Settings full screen", "Off: Settings opens in the panel. Needs the window helper.", s.settingsFullScreen(), s::setSettingsFullScreen));
+    }
+
+    /** The azan: on or off, which prayers, how loud, and a test. Audio only; nothing shows on the panel. */
+    private void azan(LinearLayout box) {
+        final LinearLayout body = fold(box, "azan", "Azan", false);
+        final TextView next = w.note(AzanAlarm.statusLine(a));
+        body.addView(w.switchRow("Play azan", "A short call when each prayer time arrives. Music pauses for it, then carries on.", s.azan(), on -> {
+            s.setAzan(on);
+            AzanAlarm.schedule(a);
+            next.setText(AzanAlarm.statusLine(a));
+        }));
+        for (final String name : AzanSchedule.PRAYERS) {
+            body.addView(w.switchRow(name, null, s.azanPrayer(name), on -> {
+                s.setAzanPrayer(name, on);
+                AzanAlarm.schedule(a);
+                next.setText(AzanAlarm.statusLine(a));
+            }));
+        }
+        body.addView(w.stepper("Azan volume", "Raised for the azan, then put back. Never turns the music down.", s.azanVolume(), "%", 5, 10, 100, s::setAzanVolume));
+        body.addView(w.bigButton("Play test azan", () -> AzanService.start(a, "Test", System.currentTimeMillis(), true)));
+        body.addView(next);
+        body.addView(w.note("It plays only while the unit is on, and is skipped during a call."));
     }
 
     // ---- Car ----
