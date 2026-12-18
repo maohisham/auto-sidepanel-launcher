@@ -145,13 +145,24 @@ public class SplitHelperService extends AccessibilityService {
      * (12 Dec 16:57). Once per layout; the result is read back and logged either way.
      */
     private void swapByRelaunch(String why) {
+        if (swapsTried >= SplitPlan.MAX_SWAPS) { Spike.log("helper: the sides were already swapped as often as allowed for this layout; leaving them"); return; }
+        int attempt = swapsTried++;
         Runnable ask = PanelActivity.relaunchMap;
-        if (ask == null) { Spike.log("helper: " + why + ", and the panel is not in front to swap the sides"); return; }
-        if (swapsTried >= SplitPlan.MAX_SWAPS) { Spike.log("helper: the sides were already swapped once for this layout; leaving them"); return; }
-        swapsTried++;
-        Spike.log("helper: " + why + ": asking the panel to open the map beside itself again, to swap the sides");
-        ask.run();
-        handler.postDelayed(() -> { logLayout("after the swap"); settleThenMove(-1f, 0, 0); }, 5000);
+        if (attempt == 0 && ask != null) {
+            Spike.log("helper: " + why + ": asking the panel to open the map beside itself again, to swap the sides");
+            ask.run();
+        } else {
+            // the map beside the panel does not swap them on every unit (18 Dec, Tiggo: three times, the map stayed last), and
+            // the panel may not be in front. The panel opened beside the map from here is the other way round: the app
+            // opened beside goes to the last side, so this may put the panel there. What happens is read back and logged.
+            Spike.log("helper: " + why + ": opening the panel beside the map app, to swap the sides");
+            openPanelBeside();
+        }
+        handler.postDelayed(() -> {
+            logLayout("after the swap " + (attempt + 1));
+            settleThenMove(-1f, 0, 0);
+            handler.postDelayed(() -> fixSideAfterLayout("the sides are still wrong after the swap"), 3000);
+        }, 5000);
     }
 
     /** After a layout by the panel route: a map on the wrong side is swapped when the unit can't do it with the split action. */

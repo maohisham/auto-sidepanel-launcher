@@ -266,9 +266,10 @@ public class SplitPlanTest {
     }
 
     @Test
-    public void theSwapIsTriedOncePerLayout() {
+    public void theSwapIsTriedTwiceAtMostPerLayout() {
         assertFalse(SplitPlan.swapByRelaunch(true, true, SplitPlan.MAX_SWAPS));
-        assertFalse(SplitPlan.swapByRelaunch(true, true, 2));
+        assertTrue(SplitPlan.swapByRelaunch(true, true, 1));      // a second way is tried once
+        assertFalse(SplitPlan.swapByRelaunch(true, true, 3));
     }
 
     // ---- after a nudge: do not give up while the panel's window is unknown (18 Dec log, 09:27) ----
