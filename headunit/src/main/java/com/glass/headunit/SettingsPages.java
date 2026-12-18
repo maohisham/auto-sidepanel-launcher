@@ -491,6 +491,12 @@ final class SettingsPages {
         });
         box.addView(share[0]);
         box.addView(w.switchRow("Panel on the left", "Needs the window helper to put the map on the other side", s.swapSides(), on -> { s.setSwapSides(on); a.applyRatioNow(); }));
+        box.addView(w.bigButton("Swap sides now", () -> {
+            SplitHelperService helper = SplitHelperService.get();
+            if (helper == null) { android.widget.Toast.makeText(a, "Needs the window helper switched on.", android.widget.Toast.LENGTH_LONG).show(); return; }
+            helper.swapSidesNow(msg -> { android.widget.Toast.makeText(a, msg, android.widget.Toast.LENGTH_LONG).show(); a.rebuildBody(); });
+        }));
+        box.addView(w.note("Does what a double tap on the divider bar does. The setting above follows what the unit really did."));
     }
 
     /** The ratio that will really be used on this screen, and whether it was widened. */

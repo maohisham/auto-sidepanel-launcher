@@ -147,14 +147,19 @@ public class SplitHelperService extends AccessibilityService {
     private void swapByRelaunch(String why) {
         if (swapsTried >= SplitPlan.MAX_SWAPS) { Spike.log("helper: the sides were already swapped as often as allowed for this layout; leaving them"); return; }
         int attempt = swapsTried++;
-        Runnable ask = PanelActivity.relaunchMap;
-        if (attempt == 0 && ask != null) {
+        long wait = 5000;
+        if (attempt == 0) {
+            // Mau's unit swaps the two apps when the divider bar is double-tapped (the unit refuses the split action and
+            // opening the map beside the panel again does not swap them, 18 Dec): the same tap through the gesture API
+            Spike.log("helper: " + why + ": double-tapping the divider bar, to swap the sides");
+            if (!doubleTapDivider()) { Spike.log("helper: the double tap could not be sent"); wait = 500; }
+            else wait = SplitPlan.SWAP_READ_BACK_MS;
+        } else if (attempt == 1 && PanelActivity.relaunchMap != null) {
             Spike.log("helper: " + why + ": asking the panel to open the map beside itself again, to swap the sides");
-            ask.run();
+            PanelActivity.relaunchMap.run();
         } else {
-            // the map beside the panel does not swap them on every unit (18 Dec, Tiggo: three times, the map stayed last), and
-            // the panel may not be in front. The panel opened beside the map from here is the other way round: the app
-            // opened beside goes to the last side, so this may put the panel there. What happens is read back and logged.
+            // the panel opened beside the map from here: the app opened beside goes to the last side, so this may put the
+            // panel there. What happens is read back and logged.
             Spike.log("helper: " + why + ": opening the panel beside the map app, to swap the sides");
             openPanelBeside();
         }
@@ -162,7 +167,50 @@ public class SplitHelperService extends AccessibilityService {
             logLayout("after the swap " + (attempt + 1));
             settleThenMove(-1f, 0, 0);
             handler.postDelayed(() -> fixSideAfterLayout("the sides are still wrong after the swap"), 3000);
-        }, 5000);
+        }, wait);
+    }
+
+    /**
+     * The "Swap sides" button in Setup > Map: the same double tap on the divider bar as the automatic swap. Afterwards the
+     * layout is read back and the "Panel on the left" setting follows what the unit really did, so a swap that did not
+     * happen is not remembered as wanted. report gets one line for the person (a toast), on the main thread.
+     */
+    void swapSidesNow(java.util.function.Consumer<String> report) {
+        Rect d = dividerBounds();
+        final boolean landscape = screen().width() >= screen().height();
+        final Boolean before = d == null ? null : mapIsFirst(d, landscape);
+        if (d == null || before == null) { report.accept("Swap needs the panel and the map open side by side."); return; }
+        Spike.log("helper: Swap sides pressed: double-tapping the divider bar");
+        if (!doubleTapDivider()) { report.accept("The unit would not take the tap."); return; }
+        handler.postDelayed(() -> {
+            Rect d2 = dividerBounds();
+            Boolean after = d2 == null ? null : mapIsFirst(d2, landscape);
+            logLayout("after the Swap sides button");
+            if (after == null) { report.accept("The split went away; nothing changed."); return; }
+            if (after.equals(before)) { report.accept("The unit did not swap them."); return; }
+            Settings.of(this).setSwapSides(!after);   // map first means the panel is not on the left
+            settleThenMove(-1f, 0, 0);
+            report.accept(after ? "Swapped: the panel is on the right." : "Swapped: the panel is on the left.");
+        }, SplitPlan.SWAP_READ_BACK_MS);
+    }
+
+    /** Two quick taps on the middle of the divider bar. False when there is no divider or the unit refuses the gesture. */
+    boolean doubleTapDivider() {
+        Rect d = dividerBounds();
+        if (d == null) return false;
+        float x = d.exactCenterX(), y = d.exactCenterY();
+        GestureDescription.Builder b = new GestureDescription.Builder();
+        for (long[] t : SplitPlan.doubleTapTimes()) {
+            Path p = new Path();
+            p.moveTo(x, y);
+            b.addStroke(new GestureDescription.StrokeDescription(p, t[0], t[1]));
+        }
+        boolean sent = dispatchGesture(b.build(), new GestureResultCallback() {
+            @Override public void onCompleted(GestureDescription g) { Spike.log(String.format(java.util.Locale.US, "helper: double-tapped the divider bar at %.0f,%.0f", x, y)); }
+            @Override public void onCancelled(GestureDescription g) { Spike.log("helper: the double tap on the divider bar was cancelled"); }
+        }, null);
+        if (!sent) Spike.log("helper: the unit refused the double-tap gesture");
+        return sent;
     }
 
     /** After a layout by the panel route: a map on the wrong side is swapped when the unit can't do it with the split action. */

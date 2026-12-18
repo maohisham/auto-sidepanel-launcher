@@ -266,10 +266,20 @@ public class SplitPlanTest {
     }
 
     @Test
-    public void theSwapIsTriedTwiceAtMostPerLayout() {
+    public void theSwapTriesThreeWaysAtMostPerLayout() {
         assertFalse(SplitPlan.swapByRelaunch(true, true, SplitPlan.MAX_SWAPS));
-        assertTrue(SplitPlan.swapByRelaunch(true, true, 1));      // a second way is tried once
+        assertTrue(SplitPlan.swapByRelaunch(true, true, 1));
+        assertTrue(SplitPlan.swapByRelaunch(true, true, 2));
         assertFalse(SplitPlan.swapByRelaunch(true, true, 3));
+    }
+
+    @Test
+    public void aDoubleTapIsTwoShortTapsCloseTogether() {
+        long[][] t = SplitPlan.doubleTapTimes();
+        assertEquals(2, t.length);
+        assertTrue(t[0][1] <= 100 && t[1][1] <= 100);
+        long gap = t[1][0] - (t[0][0] + t[0][1]);
+        assertTrue(gap > 0 && gap < 300);   // after the first tap lifts, well inside Android's double-tap window
     }
 
     // ---- after a nudge: do not give up while the panel's window is unknown (18 Dec log, 09:27) ----
