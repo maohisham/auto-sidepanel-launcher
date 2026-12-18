@@ -31,6 +31,7 @@ public class PanelActivity extends Activity {
     private MapSwitcher mapSwitcher;
     private AppsGrid appsGrid;
     private PrayerScreen prayerScreen;
+    private QuranScreen quranScreen;   // opened from the prayer page, over it
     private DriveScreen driveScreen;
     private WeatherScreen weatherScreen;
     private Forecast forecast;
@@ -600,12 +601,25 @@ public class PanelActivity extends Activity {
 
     private void showPrayer() {
         if (prayerScreen != null || panel.prayer() == null) return;
-        prayerScreen = new PrayerScreen(this, panel.isDark(), panel.textSize(), panel.mode(), panel.prayer(), panel.weather(), this::searchNearby, this::hidePrayer);
+        prayerScreen = new PrayerScreen(this, panel.isDark(), panel.textSize(), panel.mode(), panel.prayer(), panel.weather(), this::searchNearby, this::showQuran, this::hidePrayer);
         root.addView(prayerScreen, new android.widget.FrameLayout.LayoutParams(-1, -1));
         syncBar();
     }
 
+    private void showQuran() {
+        if (quranScreen != null) return;
+        quranScreen = new QuranScreen(this, panel.isDark(), panel.textSize(), panel.mode(), this::hideQuran, () -> { hideQuran(); navigate(Screen.MAIN); });
+        root.addView(quranScreen, new android.widget.FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private void hideQuran() {
+        if (quranScreen == null) return;
+        root.removeView(quranScreen);
+        quranScreen = null;
+    }
+
     private void hidePrayer() {
+        hideQuran();
         if (prayerScreen == null) return;
         root.removeView(prayerScreen);
         prayerScreen = null;
@@ -664,6 +678,7 @@ public class PanelActivity extends Activity {
     public void onBackPressed() {
         if (pinChoice != null && pinChoice.getParent() != null) { root.removeView(pinChoice); pinChoice = null; return; }
         if (mapSwitcher != null) { hideMapSwitcher(); return; }
+        if (quranScreen != null) { hideQuran(); return; }
         if (weatherScreen != null) { hideWeather(); return; }
         if (driveScreen != null) { hideDrive(); return; }
         if (prayerScreen != null) { hidePrayer(); return; }
