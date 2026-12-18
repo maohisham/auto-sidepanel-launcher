@@ -189,8 +189,9 @@ public class SplitHelperService extends AccessibilityService {
         final String route = (panelFirst ? "panel first" : "map first") + ", split action";
         Spike.log("helper: starting with " + (panelFirst ? "the panel" : "the map app") + " in the first slot");
         if (panelFirst) openPanel(false); else openMaps(false);
-        handler.postDelayed(() -> {
-            if (!toggleSplit()) {
+        final String firstPkg = panelFirst ? getPackageName() : MapAppRepo.selected(this);
+        toggleWhenReady(firstPkg, 0, ok -> {
+            if (!ok) {
                 Spike.log("helper: the unit refused the split-screen action" + (fallBack ? "; using a route without it" : "; leaving the first app full-screen"));
                 if (fallBack) routeWithoutToggle(s);
                 return;
@@ -203,7 +204,37 @@ public class SplitHelperService extends AccessibilityService {
                     else logLayout(route);
                 }, 7000);
             }, 1200);
-        }, 1500);
+        });
+    }
+
+    /**
+     * Presses the split-screen action once the first app's window is really in front (up to about 5 s; at 12:53 on
+     * 18 Dec it was pressed 1 s after the launch and refused), and once more after a refusal. Only a refusal after both
+     * is remembered as the unit not starting a split. What the windows looked like is logged with a refusal.
+     */
+    private void toggleWhenReady(String pkg, int tries, java.util.function.Consumer<Boolean> result) {
+        handler.postDelayed(() -> {
+            boolean ready = pkg == null || windowActive(pkg);
+            if (!ready && tries < SplitPlan.TOGGLE_WAIT_TRIES) { toggleWhenReady(pkg, tries + 1, result); return; }
+            if (!ready) Spike.log("helper: " + pkg + " is still not in front; pressing the split-screen action anyway");
+            if (toggleSplit(false)) { result.accept(true); return; }
+            Spike.log("helper: windows when the split-screen action was refused:\n" + describeWindows());
+            handler.postDelayed(() -> {
+                boolean ok = toggleSplit(true);
+                if (!ok) Spike.log("helper: refused again, so the unit does not start a split this way");
+                result.accept(ok);
+            }, SplitPlan.TOGGLE_RETRY_MS);
+        }, tries == 0 ? 1500 : SplitPlan.TOGGLE_WAIT_STEP_MS);
+    }
+
+    private boolean windowActive(String pkg) {
+        try {
+            for (AccessibilityWindowInfo w : getWindows()) {
+                android.view.accessibility.AccessibilityNodeInfo root = w.getRoot();
+                if (root != null && pkg.contentEquals(root.getPackageName() == null ? "" : root.getPackageName()) && w.isActive()) return true;
+            }
+        } catch (Exception e) { Spike.log("helper: could not read windows (" + e.getClass().getSimpleName() + ")"); }
+        return false;
     }
 
     /** Opens the panel beside the other app. The map is already in place, so the panel is told not to open it again. */
@@ -409,12 +440,15 @@ public class SplitHelperService extends AccessibilityService {
         startLayout();
     }
 
-    boolean toggleSplit() {
+    boolean toggleSplit() { return toggleSplit(true); }
+
+    /** record false: a refusal is not remembered yet (the caller will try once more). */
+    boolean toggleSplit(boolean record) {
         boolean wasSplit = isSplit();
         boolean ok = performGlobalAction(GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN);
         Spike.log("helper: toggle split-screen" + (wasSplit ? " (to leave it)" : "") + " -> " + (ok ? "accepted" : "refused"));
         // a unit that refuses to START a split gets a route without the action from now on; refusing to leave one says nothing about that
-        if (SplitPlan.toggleTellsRefusal(wasSplit)) Settings.of(this).setSplitRefused(!ok);
+        if (record && SplitPlan.toggleTellsRefusal(wasSplit)) Settings.of(this).setSplitRefused(!ok);
         return ok;
     }
 
