@@ -56,10 +56,8 @@ public class SplitHelperService extends AccessibilityService {
     protected void onServiceConnected() {
         instance = this;
         Spike.log("helper: connected");
-        // a refusal to start a split is only remembered until the next start: remembered for good, it sent every later
-        // start down the route that puts the panel on the left (18 Dec, 12:33), and that route never pressed the action
-        // again, so the refusal could never be undone. One try per start; a refusal again sends this start to the panel route.
-        if (Settings.of(this).splitRefused()) { Settings.of(this).setSplitRefused(false); Spike.log("helper: forgetting an old refusal of the split-screen action, trying it again"); }
+        // a unit that refused to start a split stays remembered: the panel route plus the double-tap swap puts the sides
+        // right, and trying the refused action again cost about 3 s at every start (18 Dec log)
         // Android starts an enabled accessibility service by itself at boot: if this is the boot, lay the screen out
         if (SystemClock.elapsedRealtime() < 3 * 60_000L) handler.postDelayed(this::startLayout, 12_000);
         // connecting later (an update restarted the app, the helper was switched on): the panel may already have opened the
@@ -147,27 +145,36 @@ public class SplitHelperService extends AccessibilityService {
     private void swapByRelaunch(String why) {
         if (swapsTried >= SplitPlan.MAX_SWAPS) { Spike.log("helper: the sides were already swapped as often as allowed for this layout; leaving them"); return; }
         int attempt = swapsTried++;
-        long wait = 5000;
+        long wait = SplitPlan.SWAP_FIRST_READ_MS;
         if (attempt == 0) {
             // Mau's unit swaps the two apps when the divider bar is double-tapped (the unit refuses the split action and
             // opening the map beside the panel again does not swap them, 18 Dec): the same tap through the gesture API
             Spike.log("helper: " + why + ": double-tapping the divider bar, to swap the sides");
             if (!doubleTapDivider()) { Spike.log("helper: the double tap could not be sent"); wait = 500; }
-            else wait = SplitPlan.SWAP_READ_BACK_MS;
         } else if (attempt == 1 && PanelActivity.relaunchMap != null) {
             Spike.log("helper: " + why + ": asking the panel to open the map beside itself again, to swap the sides");
             PanelActivity.relaunchMap.run();
+            wait = 5000;
         } else {
             // the panel opened beside the map from here: the app opened beside goes to the last side, so this may put the
             // panel there. What happens is read back and logged.
             Spike.log("helper: " + why + ": opening the panel beside the map app, to swap the sides");
             openPanelBeside();
+            wait = 5000;
         }
+        readBackAfterSwap(attempt, 0, wait);
+    }
+
+    /** Looks again every SWAP_POLL_MS until the map is on the wanted side (or SWAP_POLL_TRIES looks), then moves the divider once. */
+    private void readBackAfterSwap(int attempt, int tries, long delay) {
         handler.postDelayed(() -> {
+            Rect d = dividerBounds();
+            Boolean mapFirst = d == null ? null : mapIsFirst(d, screen().width() >= screen().height());
+            boolean wrong = SplitPlan.wrongSide(mapFirst, SplitPlan.wantedMapFirst(Settings.of(this).swapSides()));
+            if (wrong && tries < SplitPlan.SWAP_POLL_TRIES) { readBackAfterSwap(attempt, tries + 1, SplitPlan.SWAP_POLL_MS); return; }
             logLayout("after the swap " + (attempt + 1));
             settleThenMove(-1f, 0, 0);
-            handler.postDelayed(() -> fixSideAfterLayout("the sides are still wrong after the swap"), 3000);
-        }, wait);
+        }, delay);
     }
 
     /**
@@ -182,16 +189,21 @@ public class SplitHelperService extends AccessibilityService {
         if (d == null || before == null) { report.accept("Swap needs the panel and the map open side by side."); return; }
         Spike.log("helper: Swap sides pressed: double-tapping the divider bar");
         if (!doubleTapDivider()) { report.accept("The unit would not take the tap."); return; }
+        pollSwapButton(landscape, before, 0, report);
+    }
+
+    private void pollSwapButton(boolean landscape, Boolean before, int tries, java.util.function.Consumer<String> report) {
         handler.postDelayed(() -> {
             Rect d2 = dividerBounds();
             Boolean after = d2 == null ? null : mapIsFirst(d2, landscape);
+            if (after != null && after.equals(before) && tries < SplitPlan.SWAP_POLL_TRIES) { pollSwapButton(landscape, before, tries + 1, report); return; }
             logLayout("after the Swap sides button");
             if (after == null) { report.accept("The split went away; nothing changed."); return; }
             if (after.equals(before)) { report.accept("The unit did not swap them."); return; }
             Settings.of(this).setSwapSides(!after);   // map first means the panel is not on the left
             settleThenMove(-1f, 0, 0);
             report.accept(after ? "Swapped: the panel is on the right." : "Swapped: the panel is on the left.");
-        }, SplitPlan.SWAP_READ_BACK_MS);
+        }, tries == 0 ? SplitPlan.SWAP_FIRST_READ_MS : SplitPlan.SWAP_POLL_MS);
     }
 
     /** Two quick taps on the middle of the divider bar. False when there is no divider or the unit refuses the gesture. */
@@ -366,6 +378,12 @@ public class SplitHelperService extends AccessibilityService {
         Float panelCentre = p0 == null || p0.width() >= screen.width() * 0.9f ? null : (landscape ? p0.exactCenterX() : p0.exactCenterY());
         float dividerCentre = landscape ? d.exactCenterX() : d.exactCenterY();
         boolean mapAtEnd = SplitPlan.mapAtEnd(mapFirst, panelCentre, dividerCentre, s.swapSides());
+        // a wrong side is swapped before anything is dragged: the divider is moved once, after the swap (18 Dec: the drags
+        // made while the map was on the wrong side were thrown away by the swap, and the swap itself waited 11 s)
+        if (SplitPlan.swapByRelaunch(SplitPlan.wrongSide(mapFirst, SplitPlan.wantedMapFirst(s.swapSides())), s.splitRefused(), swapsTried)) {
+            swapByRelaunch("the map is on the wrong side");
+            return;
+        }
         float target = SplitPlan.dividerFraction(share, mapAtEnd);
         float now = landscape ? d.exactCenterX() / screen.width() : d.exactCenterY() / screen.height();
         Spike.log(String.format(java.util.Locale.US, "helper: map share %.0f%%, map is %s, divider at %.0f%% -> target %.0f%%",
@@ -406,6 +424,7 @@ public class SplitHelperService extends AccessibilityService {
 
     /** Moves the divider to the ratio right now when the screen is already split (used when Settings changes the ratio). */
     void applyRatioIfSplit() {
+        swapsTried = 0;   // a changed "Panel on the left" setting may need the apps swapped again
         if (dividerBounds() != null) settleThenMove(-1f, 0, 0);
     }
 

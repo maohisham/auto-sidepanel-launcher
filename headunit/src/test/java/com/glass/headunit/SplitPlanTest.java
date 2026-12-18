@@ -309,4 +309,10 @@ public class SplitPlanTest {
         assertEquals(4000L, SplitPlan.TOGGLE_WAIT_TRIES * SplitPlan.TOGGLE_WAIT_STEP_MS);
         assertTrue(SplitPlan.TOGGLE_WAIT_TRIES * SplitPlan.TOGGLE_WAIT_STEP_MS + SplitPlan.TOGGLE_RETRY_MS < 6000L);
     }
+
+    @Test public void theSwapIsReadBackQuicklyButNotForever() {
+        long worst = SplitPlan.SWAP_FIRST_READ_MS + SplitPlan.SWAP_POLL_TRIES * SplitPlan.SWAP_POLL_MS;
+        assertTrue(SplitPlan.SWAP_FIRST_READ_MS < 1000L);   // was a flat 2.5 s
+        assertTrue(worst <= 3200L);
+    }
 }
