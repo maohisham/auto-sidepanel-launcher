@@ -158,4 +158,15 @@ public class RadioStationsTest {
         for (RadioStations.Station s : l) n.add(s.name);
         return n.toString();
     }
+
+    @Test public void withHitzAppendsOnceAndKeepsEdits() {
+        java.util.List<RadioStations.Station> l = java.util.Arrays.asList(new RadioStations.Station("Kool 101", "https://a.example/x"));
+        java.util.List<RadioStations.Station> a = RadioStations.withHitz(l);
+        org.junit.Assert.assertEquals(2, a.size());
+        org.junit.Assert.assertEquals("Hitz FM", a.get(1).name);
+        org.junit.Assert.assertEquals(RadioStations.HITZ_URL, a.get(1).url);
+        org.junit.Assert.assertSame(a, RadioStations.withHitz(a));
+        java.util.List<RadioStations.Station> renamed = java.util.Arrays.asList(new RadioStations.Station("My Hitz", RadioStations.HITZ_URL));
+        org.junit.Assert.assertSame(renamed, RadioStations.withHitz(renamed));
+    }
 }

@@ -175,6 +175,12 @@ final class Settings {
             sp.edit().putBoolean("radioY2kAdded", true).apply();
             if (next != list) { setRadioStations(next); list = next; }
         }
+        if (!sp.getBoolean("radioHitzAdded", false)) {
+            // one time, like Zayan FM: Hitz FM joins the saved list; deleting it later sticks
+            java.util.List<RadioStations.Station> next = RadioStations.withHitz(list);
+            sp.edit().putBoolean("radioHitzAdded", true).apply();
+            if (next != list) { setRadioStations(next); list = next; }
+        }
         return list;
     }
     void setRadioStations(java.util.List<RadioStations.Station> list) { sp.edit().putString("radioStationList", RadioStations.serialize(list)).apply(); }

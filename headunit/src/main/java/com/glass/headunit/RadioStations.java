@@ -24,6 +24,8 @@ final class RadioStations {
     /** What a new install starts with. */
     static final String ZAYAN_URL = "https://stream.rcs.revma.com/7ww2a4tbv4uvv/hls.m3u8";
 
+    static final String HITZ_URL = "https://n06-us.rcs.revma.com/488kt4sbv4uvv/6_modj1zi88bs002/playlist.m3u8";
+
     static final String Y2K_URL = "https://2000.streeemer.com/listen/2000s/radio.mp3";
 
     static final String DEFAULT_TEXT =
@@ -170,6 +172,15 @@ final class RadioStations {
         for (Station st : list) if (st.name.equalsIgnoreCase("Y2K Rewind") || st.url.equals(Y2K_URL)) return list;
         List<Station> out = new ArrayList<>(list);
         out.add(new Station("Y2K Rewind", Y2K_URL));
+        return out;
+    }
+
+    /** The list with Hitz FM added at the end, unless a station of that name or address is already there or the list is full. Same list when nothing changes. */
+    static List<Station> withHitz(List<Station> list) {
+        if (list.size() >= MAX) return list;
+        for (Station st : list) if (st.name.equalsIgnoreCase("Hitz FM") || st.url.equals(HITZ_URL)) return list;
+        List<Station> out = new ArrayList<>(list);
+        out.add(new Station("Hitz FM", HITZ_URL));
         return out;
     }
 }
