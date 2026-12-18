@@ -34,6 +34,9 @@ final class Settings {
     void setQuranLast(boolean v) { sp.edit().putBoolean("quranLast", v).apply(); }
     /** Where the audio files are (a folder address), when it differs from the built-in one. Not shown in Settings. */
     String quranBase() { return sp.getString("quranBase", ""); }
+    /** How much Quran audio the unit keeps for replay, in megabytes (see QuranCacheSize). Takes effect the next time the app starts. */
+    int quranCacheMb() { return QuranCacheSize.clean(sp.getInt("quranCacheMb", QuranCacheSize.DEFAULT_MB)); }
+    void setQuranCacheMb(int mb) { sp.edit().putInt("quranCacheMb", QuranCacheSize.clean(mb)).apply(); }
     /** Play the azan when a prayer time arrives (on by default). */
     boolean azan() { return sp.getBoolean("azan", true); }
     void setAzan(boolean v) { sp.edit().putBoolean("azan", v).apply(); }
