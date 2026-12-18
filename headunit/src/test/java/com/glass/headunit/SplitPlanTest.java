@@ -293,4 +293,9 @@ public class SplitPlanTest {
         assertTrue(SplitPlan.START_CHECK_MS < SplitPlan.SIDE_FIX_GAP_MS);
         assertFalse(SplitPlan.sideFixDue(1_000L, 1_000L + SplitPlan.START_CHECK_MS));
     }
+
+    @Test public void theSplitActionWaitsAtMostAboutFiveSecondsForTheFirstApp() {
+        assertEquals(4000L, SplitPlan.TOGGLE_WAIT_TRIES * SplitPlan.TOGGLE_WAIT_STEP_MS);
+        assertTrue(SplitPlan.TOGGLE_WAIT_TRIES * SplitPlan.TOGGLE_WAIT_STEP_MS + SplitPlan.TOGGLE_RETRY_MS < 6000L);
+    }
 }

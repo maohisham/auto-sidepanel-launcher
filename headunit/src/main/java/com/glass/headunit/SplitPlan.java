@@ -143,6 +143,10 @@ final class SplitPlan {
      */
     static final long START_CHECK_MS = 20_000L;
 
+    /** Waiting for the first app's window before the split-screen action: up to TOGGLE_WAIT_TRIES x TOGGLE_WAIT_STEP_MS, then one retry after TOGGLE_RETRY_MS. */
+    static final int TOGGLE_WAIT_TRIES = 8;
+    static final long TOGGLE_WAIT_STEP_MS = 500L, TOGGLE_RETRY_MS = 1500L;
+
     /** A side fix is not started within this long of the last one: the unit is still moving the windows. */
     static final long SIDE_FIX_GAP_MS = 30_000L;
 
