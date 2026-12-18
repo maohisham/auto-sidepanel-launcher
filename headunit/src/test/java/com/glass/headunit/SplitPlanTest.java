@@ -287,4 +287,10 @@ public class SplitPlanTest {
         assertFalse(SplitPlan.moveAfterNudge(false, false, false));
         assertFalse(SplitPlan.moveAfterNudge(false, true, false));
     }
+
+    @Test public void theStartUpSideCheckIsHeldBackAfterOneCorrection() {
+        // a correction at the check, then the check that its own layout schedules lands inside the gap: no second one
+        assertTrue(SplitPlan.START_CHECK_MS < SplitPlan.SIDE_FIX_GAP_MS);
+        assertFalse(SplitPlan.sideFixDue(1_000L, 1_000L + SplitPlan.START_CHECK_MS));
+    }
 }

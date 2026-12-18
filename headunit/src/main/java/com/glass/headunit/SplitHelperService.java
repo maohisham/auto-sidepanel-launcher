@@ -58,6 +58,9 @@ public class SplitHelperService extends AccessibilityService {
         Spike.log("helper: connected");
         // Android starts an enabled accessibility service by itself at boot: if this is the boot, lay the screen out
         if (SystemClock.elapsedRealtime() < 3 * 60_000L) handler.postDelayed(this::startLayout, 12_000);
+        // connecting later (an update restarted the app, the helper was switched on): the panel may already have opened the
+        // map beside itself before the helper was there, which puts the panel on the wrong side. Only a wrong side is fixed.
+        else handler.postDelayed(() -> checkSide("the helper connected", true), SplitPlan.START_CHECK_MS);
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) { }
@@ -83,6 +86,9 @@ public class SplitHelperService extends AccessibilityService {
         if (layoutStartedAt != 0 && now - layoutStartedAt < 60_000L) { Spike.log("helper: layout already started, skipping"); return false; }
         layoutStartedAt = now;
         swapsTried = 0;
+        // the unit can still reshape the split after this layout (it restored the old one with the panel on the wrong side
+        // at 09:16 on 18 Dec): look once more a little later and fix a wrong side, at most once (SplitPlan.START_CHECK_MS)
+        checkSideLater(SplitPlan.START_CHECK_MS, "check after the start-up layout");
         final Settings s = Settings.of(this);
         String map = MapAppRepo.selected(this);
         if (!MapsAutoOpen.shouldOpen(s.autoOpenMaps(), map != null, true, false)) {
@@ -374,13 +380,15 @@ public class SplitHelperService extends AccessibilityService {
      * After the unit wakes from sleep: if the split is gone (the unit dropped it while asleep) or came back with the map
      * on the wrong side, lay the screen out again. Does nothing when the split is right or Maps is not opened automatically.
      */
-    void checkSideLater(long ms, String why) { handler.postDelayed(() -> checkSide(why), ms); }
+    void checkSideLater(long ms, String why) { handler.postDelayed(() -> checkSide(why, false), ms); }
 
-    private void checkSide(String why) {
+    /** onlyIfWrong: a missing split is left alone (the helper just connected; nobody asked for a layout). */
+    private void checkSide(String why, boolean onlyIfWrong) {
         Settings s = Settings.of(this);
         Rect d = dividerBounds();
         Boolean mapFirst = d == null ? null : mapIsFirst(d, screen().width() >= screen().height());
         boolean wrong = d != null && SplitPlan.wrongSide(mapFirst, SplitPlan.wantedMapFirst(s.swapSides()));
+        if (onlyIfWrong && d == null) { Spike.log("helper: " + why + ": no split, leaving the screen as it is"); return; }
         int action = SplitPlan.wakeAction(s.autoOpenMaps(), d != null, wrong);
         if (action == SplitPlan.WAKE_NONE) { Spike.log("helper: " + why + ": " + (d == null ? "no split, and the map is not opened automatically" : "the panel is on the wanted side")); return; }
         long now = SystemClock.elapsedRealtime();

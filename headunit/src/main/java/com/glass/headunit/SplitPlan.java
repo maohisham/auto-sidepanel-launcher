@@ -137,6 +137,12 @@ final class SplitPlan {
         return dividerFound && !(panelKnown && panelOutOfSync);
     }
 
+    /**
+     * How long after a layout starts (or the helper connects) the side is checked once more. Shorter than SIDE_FIX_GAP_MS,
+     * so the check that follows a correction is held back and one start-up gives one correction at most.
+     */
+    static final long START_CHECK_MS = 20_000L;
+
     /** A side fix is not started within this long of the last one: the unit is still moving the windows. */
     static final long SIDE_FIX_GAP_MS = 30_000L;
 
