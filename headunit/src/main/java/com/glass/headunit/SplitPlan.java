@@ -46,8 +46,8 @@ final class SplitPlan {
      */
     static boolean toggleTellsRefusal(boolean wasSplit) { return !wasSplit; }
 
-    /** The most times one layout asks the panel to open the map beside itself again to swap the sides. */
-    static final int MAX_SWAPS = 1;
+    /** The most swaps one layout tries: the panel opening the map beside itself again, then the helper opening the panel beside the map. */
+    static final int MAX_SWAPS = 2;
 
     /**
      * True when the sides should be swapped by opening the map beside the panel once more: the screen is split with the
