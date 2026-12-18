@@ -147,6 +147,9 @@ final class SplitPlan {
     static final int TOGGLE_WAIT_TRIES = 8;
     static final long TOGGLE_WAIT_STEP_MS = 500L, TOGGLE_RETRY_MS = 1500L;
 
+    /** After a double tap on the divider bar, how long before the layout is read back. */
+    static final long SWAP_READ_BACK_MS = 2500L;
+
     /** {start ms, duration ms} of the two taps of a double tap: short taps, close enough together to count as a double tap. */
     static long[][] doubleTapTimes() { return new long[][]{{0L, 50L}, {130L, 50L}}; }
 
