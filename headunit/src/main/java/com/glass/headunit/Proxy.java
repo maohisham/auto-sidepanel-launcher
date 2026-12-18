@@ -103,7 +103,10 @@ final class Proxy {
 
     /** Asks a player that is not running to start: a media Play button first, its own screen as a last resort. */
     static void wake(Context ctx, String pkg, boolean openScreen) {
-        if (OWN.equals(pkg)) { RadioService.play(ctx, null); return; }   // the built-in radio starts itself
+        if (OWN.equals(pkg)) {   // the built-in radio, or the Quran player when that played last, starts itself
+            if (Settings.of(ctx).quranLast()) QuranService.resume(ctx); else RadioService.play(ctx, null);
+            return;
+        }
         if (!openScreen) {
             for (int action : new int[]{KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP}) {
                 ctx.sendBroadcast(new Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(pkg)

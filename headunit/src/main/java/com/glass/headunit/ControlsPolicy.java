@@ -24,7 +24,9 @@ final class ControlsPolicy {
 
     /** The progress bar needs a track length; a live stream has none. */
     static boolean showProgress(String pkg, long durationMs) {
-        if (pkg == null || isRadio(pkg)) return false;
+        if (pkg == null) return false;
+        if (Proxy.OWN.equals(pkg) && QuranState.active()) return durationMs > 0;   // a surah has a length; the radio does not
+        if (isRadio(pkg)) return false;
         return durationMs > 0;
     }
 }

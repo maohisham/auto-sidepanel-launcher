@@ -50,6 +50,8 @@ public class RadioService extends Service {
 
     /** Plays that station (or, with null, carries on with the last one), starting the service if needed. */
     static void play(Context ctx, String station) {
+        QuranService.stop(ctx);   // one built-in player at a time
+        Settings.of(ctx).setQuranLast(false);
         Intent i = new Intent(ctx, RadioService.class).setAction(ACTION_PLAY);
         if (station != null) i.putExtra(EXTRA_STATION, station);
         try { ctx.getApplicationContext().startForegroundService(i); }

@@ -114,7 +114,7 @@ final class AutoPlay {
         if (playingNow(app)) { Spike.log("auto-play: playing"); return; }
         MediaController c = Proxy.find(app, pkg);
         if (c == null && Proxy.OWN.equals(pkg)) {
-            RadioService.play(app, null);   // the first start may have been refused while the app was in the background; try again
+            Proxy.wake(app, Proxy.OWN, false);   // the first start may have been refused while the app was in the background; try again
             Spike.log("auto-play: the radio had not started, asked it again");
         } else if (c != null) {
             c.getTransportControls().play();

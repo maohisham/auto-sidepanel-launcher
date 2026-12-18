@@ -15,7 +15,7 @@ final class PrayerScreen extends LinearLayout {
     private final Prayer.Data data;
     private final boolean dark;
 
-    PrayerScreen(Context ctx, boolean dark, int textSize, PanelMode mode, Prayer.Data data, Weather.Data weather, java.util.function.Consumer<String> onSearch, Runnable onClose) {
+    PrayerScreen(Context ctx, boolean dark, int textSize, PanelMode mode, Prayer.Data data, Weather.Data weather, java.util.function.Consumer<String> onSearch, Runnable onQuran, Runnable onClose) {
         super(ctx);
         this.data = data;
         setOrientation(VERTICAL);
@@ -61,6 +61,22 @@ final class PrayerScreen extends LinearLayout {
             foot.setTextColor(dim);
             foot.setPadding(Glass.dp(ctx, 4), Glass.dp(ctx, 14), 0, 0);
             inner.addView(foot);
+        }
+        if (onQuran != null) {
+            TextView quran = new TextView(ctx);
+            quran.setText("📖 Listen to Quran");
+            quran.setTextSize(TypedValue.COMPLEX_UNIT_SP, PanelStyle.sp(16, textSize, mode));
+            quran.setTypeface(Typeface.DEFAULT_BOLD);
+            quran.setTextColor(PanelStyle.accent(dark));
+            quran.setGravity(Gravity.CENTER);
+            quran.setPadding(Glass.dp(ctx, 16), Glass.dp(ctx, 14), Glass.dp(ctx, 16), Glass.dp(ctx, 14));
+            quran.setBackground(Glass.button(ctx, dark, false, false, 16));
+            quran.setClickable(true);
+            quran.setContentDescription("Listen to the Quran, recited by Mishary Alafasy");
+            quran.setOnClickListener(v -> onQuran.run());
+            LayoutParams ql = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+            ql.topMargin = Glass.dp(ctx, 16);
+            inner.addView(quran, ql);
         }
         if (onSearch != null) {
             TextView masjid = new TextView(ctx);

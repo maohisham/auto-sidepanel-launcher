@@ -21,6 +21,19 @@ final class Settings {
     void setTextSize(int v) { sp.edit().putInt("textSize", Math.max(0, Math.min(2, v))).apply(); }
 
     /** 0 follow the unit, 1 light, 2 dark, 3 sun (dark from Maghrib to Syuruk). */
+    /** Surah numbers marked as favourites, like "18,36,67". */
+    String quranFavs() { return sp.getString("quranFavs", ""); }
+    void setQuranFavs(String csv) { sp.edit().putString("quranFavs", csv == null ? "" : csv).apply(); }
+    /** The queue last played, the place in it and the position there, so the player can carry on after a restart. */
+    String quranQueue() { return sp.getString("quranQueue", ""); }
+    int quranIndex() { return sp.getInt("quranIndex", 0); }
+    long quranPosMs() { return sp.getLong("quranPosMs", 0L); }
+    void setQuranResume(String queueCsv, int index, long posMs) { sp.edit().putString("quranQueue", queueCsv).putInt("quranIndex", index).putLong("quranPosMs", Math.max(0, posMs)).apply(); }
+    /** True when the built-in player that played last was the Quran (not the radio), so "resume" carries on with it. */
+    boolean quranLast() { return sp.getBoolean("quranLast", false); }
+    void setQuranLast(boolean v) { sp.edit().putBoolean("quranLast", v).apply(); }
+    /** Where the audio files are (a folder address), when it differs from the built-in one. Not shown in Settings. */
+    String quranBase() { return sp.getString("quranBase", ""); }
     /** Play the azan when a prayer time arrives (on by default). */
     boolean azan() { return sp.getBoolean("azan", true); }
     void setAzan(boolean v) { sp.edit().putBoolean("azan", v).apply(); }
