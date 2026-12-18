@@ -56,6 +56,10 @@ public class SplitHelperService extends AccessibilityService {
     protected void onServiceConnected() {
         instance = this;
         Spike.log("helper: connected");
+        // a refusal to start a split is only remembered until the next start: remembered for good, it sent every later
+        // start down the route that puts the panel on the left (18 Dec, 12:33), and that route never pressed the action
+        // again, so the refusal could never be undone. One try per start; a refusal again sends this start to the panel route.
+        if (Settings.of(this).splitRefused()) { Settings.of(this).setSplitRefused(false); Spike.log("helper: forgetting an old refusal of the split-screen action, trying it again"); }
         // Android starts an enabled accessibility service by itself at boot: if this is the boot, lay the screen out
         if (SystemClock.elapsedRealtime() < 3 * 60_000L) handler.postDelayed(this::startLayout, 12_000);
         // connecting later (an update restarted the app, the helper was switched on): the panel may already have opened the
