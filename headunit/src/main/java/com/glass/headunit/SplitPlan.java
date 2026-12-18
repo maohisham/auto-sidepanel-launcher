@@ -46,8 +46,8 @@ final class SplitPlan {
      */
     static boolean toggleTellsRefusal(boolean wasSplit) { return !wasSplit; }
 
-    /** The most swaps one layout tries: the panel opening the map beside itself again, then the helper opening the panel beside the map. */
-    static final int MAX_SWAPS = 2;
+    /** The most swaps one layout tries: a double tap on the divider bar, the panel opening the map beside itself again, the helper opening the panel beside the map. */
+    static final int MAX_SWAPS = 3;
 
     /**
      * True when the sides should be swapped by opening the map beside the panel once more: the screen is split with the
@@ -146,6 +146,9 @@ final class SplitPlan {
     /** Waiting for the first app's window before the split-screen action: up to TOGGLE_WAIT_TRIES x TOGGLE_WAIT_STEP_MS, then one retry after TOGGLE_RETRY_MS. */
     static final int TOGGLE_WAIT_TRIES = 8;
     static final long TOGGLE_WAIT_STEP_MS = 500L, TOGGLE_RETRY_MS = 1500L;
+
+    /** {start ms, duration ms} of the two taps of a double tap: short taps, close enough together to count as a double tap. */
+    static long[][] doubleTapTimes() { return new long[][]{{0L, 50L}, {130L, 50L}}; }
 
     /** A side fix is not started within this long of the last one: the unit is still moving the windows. */
     static final long SIDE_FIX_GAP_MS = 30_000L;
