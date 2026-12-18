@@ -100,6 +100,27 @@ final class SettingsPages {
         radioList(body, -2, null);
         gridBody = fold(box, "radiogrid", "Radio grid", false);
         radioGrid(gridBody);
+        quranCache(box);
+    }
+
+    /** The Quran audio kept on the unit: each surah downloads once, then replays with no data. */
+    private void quranCache(LinearLayout box) {
+        final LinearLayout body = fold(box, "quran", "Quran audio", false);
+        body.addView(w.note("Each surah is downloaded once while it plays and kept here, so playing it again uses no data. The oldest surahs go first when the space is full."));
+        final TextView used = w.note("Kept now: " + QuranCacheSize.format(QuranCache.usedBytes(a)));
+        String[] labels = new String[QuranCacheSize.MB_OPTIONS.length];
+        int at = 0;
+        for (int i = 0; i < labels.length; i++) {
+            labels[i] = QuranCacheSize.label(QuranCacheSize.MB_OPTIONS[i]);
+            if (QuranCacheSize.MB_OPTIONS[i] == s.quranCacheMb()) at = i;
+        }
+        body.addView(w.segments("Space to keep", labels, at, i -> s.setQuranCacheMb(QuranCacheSize.MB_OPTIONS[i])));
+        body.addView(w.note("A new size applies the next time the app starts."));
+        body.addView(used);
+        body.addView(w.bigButton("Clear downloaded surahs", () -> {
+            QuranCache.clear(a);
+            used.setText("Kept now: " + QuranCacheSize.format(QuranCache.usedBytes(a)));
+        }));
     }
 
     /** How the stations look on the Music tab: tile size, names, the playing-station card, and which stations show. */
