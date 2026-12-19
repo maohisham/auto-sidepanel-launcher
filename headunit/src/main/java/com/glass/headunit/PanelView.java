@@ -483,21 +483,22 @@ final class PanelView extends LinearLayout {
     private int dp(float v) { return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics())); }
 
     /** A small A− or A+ that makes the Quran's Arabic and Malay text smaller or larger, and is remembered. */
-    private TextView sizeButton(String label, String description, final int delta) {
+    private TextView sizeButton(String label, String description, final boolean arabic, final int delta) {
         TextView b = text(13, true, PanelStyle.fg(dark));
         b.setText(label);
         b.setGravity(Gravity.CENTER_VERTICAL);
-        b.setPadding(dp(12), dp(6), dp(12), dp(6));
+        b.setPadding(dp(10), dp(6), dp(10), dp(6));
         b.setBackground(Cards.raised(getContext(), dark));
         b.setClickable(true);
         b.setContentDescription(description);
         b.setVisibility(GONE);
         LayoutParams lp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
-        lp.rightMargin = dp(8);
+        lp.rightMargin = dp(arabic && delta > 0 ? 14 : 6);   // a little more room between the Arabic pair and the Malay pair
         b.setLayoutParams(lp);
         b.setOnClickListener(v -> {
             Settings s = Settings.of(getContext());
-            s.setQuranTextStep(s.quranTextStep() + delta);
+            if (arabic) s.setQuranArabicStep(s.quranArabicStep() + delta);
+            else s.setQuranMalayStep(s.quranMalayStep() + delta);
             shownLyrics = null;   // rebuild the lines at the new size
             if (now != null) bindLyricsArea();
         });
@@ -507,7 +508,7 @@ final class PanelView extends LinearLayout {
     /** What the ayah lines depend on: the saved text size and whether tajwid colours are on. A change rebuilds the lines. */
     private int quranKey() {
         Settings s = Settings.of(getContext());
-        return s.quranTextStep() * 2 + (s.quranTajwid() ? 1 : 0);
+        return (s.quranArabicStep() * 7 + s.quranMalayStep()) * 2 + (s.quranTajwid() ? 1 : 0);
     }
 
     /** One ayah as it shows in the list: the Arabic in the Amiri Quran font, larger, then the Malay beneath, both scaled by the saved size. */
@@ -516,10 +517,11 @@ final class PanelView extends LinearLayout {
             try { amiriQuran = Typeface.createFromAsset(getContext().getAssets(), "fonts/AmiriQuran.ttf"); }
             catch (RuntimeException e) { amiriQuran = Typeface.DEFAULT; }
         }
-        float f = QuranText.scale(Settings.of(getContext()).quranTextStep());
+        Settings qs = Settings.of(getContext());
+        float fa = QuranText.scale(qs.quranArabicStep()), fm = QuranText.scale(qs.quranMalayStep());
         SpannableStringBuilder sb = new SpannableStringBuilder(arabic);
         sb.setSpan(new TypefaceSpan(amiriQuran), 0, arabic.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        sb.setSpan(new RelativeSizeSpan(1.6f * f), 0, arabic.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sb.setSpan(new RelativeSizeSpan(1.6f * fa), 0, arabic.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         if (marks != null && Settings.of(getContext()).quranTajwid()) {
             for (int k = 0; k + 2 < marks.length; k += 3) {
                 int c = TajwidMarkup.color(marks[k + 2]);
@@ -530,7 +532,7 @@ final class PanelView extends LinearLayout {
         if (!malay.isEmpty()) {
             int from = sb.length() + 1;
             sb.append('\n').append(malay);
-            sb.setSpan(new RelativeSizeSpan(0.9f * f), from, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.setSpan(new RelativeSizeSpan(0.9f * fm), from, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         return sb;
     }
@@ -648,7 +650,7 @@ final class PanelView extends LinearLayout {
     private java.util.function.Consumer<Pin> onPlayPin;
     private android.animation.ObjectAnimator livePulse;
     private LinearLayout chipRow;
-    private TextView sizeMinus, sizePlus;   // the Quran's ayah text size, in the player card's top row
+    private TextView[] sizeButtons;   // Arabic smaller and larger, Malay smaller and larger: in the player card's top row, for the Quran
     private int shownQuranStep = -1;
     private static Typeface amiriQuran;
     private String chipPkg;
@@ -865,10 +867,10 @@ final class PanelView extends LinearLayout {
         appChip.setContentDescription("Open the player's own app");
         appChip.setVisibility(GONE);
         appChip.setOnClickListener(v -> { if (chipPkg != null && onOpenPlayerApp != null) onOpenPlayerApp.accept(chipPkg); });
-        sizeMinus = sizeButton("A−", "Smaller ayah text", -1);
-        sizePlus = sizeButton("A+", "Larger ayah text", 1);
-        chipRow.addView(sizeMinus);
-        chipRow.addView(sizePlus);
+        sizeButtons = new TextView[]{
+                sizeButton("ع−", "Smaller Arabic", true, -1), sizeButton("ع+", "Larger Arabic", true, 1),
+                sizeButton("A−", "Smaller Malay translation", false, -1), sizeButton("A+", "Larger Malay translation", false, 1)};
+        for (TextView b : sizeButtons) chipRow.addView(b);
         chipRow.addView(appChip);
         nowBox.addView(chipRow, 0, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         nowBox.addView(songRow);
@@ -1554,7 +1556,7 @@ final class PanelView extends LinearLayout {
     private void bindLyricsArea() {
         boolean idle = now.pkg == null;
         boolean ayahs = !idle && !now.lyricsLoading && now.lyrics != null && now.lyrics.sub != null;
-        if (sizeMinus != null) { sizeMinus.setVisibility(ayahs ? VISIBLE : GONE); sizePlus.setVisibility(ayahs ? VISIBLE : GONE); }
+        if (sizeButtons != null) for (TextView b : sizeButtons) b.setVisibility(ayahs ? VISIBLE : GONE);
         updateStrip();
         boolean radio = !idle && ControlsPolicy.isRadio(now.pkg);
         radioMain.setVisibility(radio ? VISIBLE : GONE);
