@@ -12,7 +12,7 @@ public class AzanReceiver extends BroadcastReceiver {
         String action = intent == null ? null : intent.getAction();
         if (AzanAlarm.ACTION_FIRE.equals(action)) {
             String prayer = intent.getStringExtra(AzanAlarm.EXTRA_PRAYER);
-            long at = intent.getLongExtra(AzanAlarm.EXTRA_AT, System.currentTimeMillis());
+            long at = intent.getLongExtra(AzanAlarm.EXTRA_AT, 0);
             Spike.log("azan: alarm for " + prayer);
             AzanService.start(ctx, prayer == null ? "" : prayer, at, false);
         }
