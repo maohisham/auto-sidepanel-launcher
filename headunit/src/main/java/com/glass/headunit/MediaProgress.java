@@ -21,14 +21,23 @@ final class MediaProgress {
 
     /** Where the song is now: the position we were told, plus the time since while it plays, never past the end. */
     static long extrapolate(long positionMs, long receivedAtMs, long nowMs, boolean playing, long durationMs) {
-        long p = playing ? positionMs + Math.max(0, nowMs - receivedAtMs) : positionMs;
+        return extrapolate(positionMs, receivedAtMs, nowMs, playing, durationMs, 1f);
+    }
+
+    /** The same, for a player running at this speed (0.5 = half speed). */
+    static long extrapolate(long positionMs, long receivedAtMs, long nowMs, boolean playing, long durationMs, float speed) {
+        long p = playing ? positionMs + (long) (Math.max(0, nowMs - receivedAtMs) * speed) : positionMs;
         if (durationMs > 0) p = Math.min(p, durationMs);
         return Math.max(0, p);
     }
 
     /** True when the real position is more than 1.5 s from where the last update predicts: the user seeked, so the panel needs a fresh update. */
     static boolean drifted(long lastPositionMs, long lastAtMs, boolean wasPlaying, long actualPositionMs, long nowMs) {
-        long expected = wasPlaying ? lastPositionMs + Math.max(0, nowMs - lastAtMs) : lastPositionMs;
+        return drifted(lastPositionMs, lastAtMs, wasPlaying, actualPositionMs, nowMs, 1f);
+    }
+
+    static boolean drifted(long lastPositionMs, long lastAtMs, boolean wasPlaying, long actualPositionMs, long nowMs, float speed) {
+        long expected = wasPlaying ? lastPositionMs + (long) (Math.max(0, nowMs - lastAtMs) * speed) : lastPositionMs;
         return Math.abs(actualPositionMs - expected) > 1500;
     }
 }

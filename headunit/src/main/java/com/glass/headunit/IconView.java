@@ -11,7 +11,7 @@ final class IconView extends View {
     enum Style { NORMAL, MAIN, ON }
 
     private final boolean dark;
-    private final int sizePx;
+    private int sizePx;
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private Icon icon;
@@ -46,6 +46,15 @@ final class IconView extends View {
     void setIcon(Icon i) {
         if (i == icon) return;
         icon = i;
+        invalidate();
+    }
+
+    /** Changes the button's size (the player card makes its buttons smaller to leave room for the Quran's ayahs). */
+    void setSizeDp(int sizeDp) {
+        int px = Glass.dp(getContext(), sizeDp);
+        if (px == sizePx) return;
+        sizePx = px;
+        requestLayout();
         invalidate();
     }
 

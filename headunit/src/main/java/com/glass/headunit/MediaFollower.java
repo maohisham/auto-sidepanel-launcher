@@ -456,7 +456,7 @@ final class MediaFollower {
         String key = n.key();
         long at = SystemClock.elapsedRealtime();
         // nothing visible changed and the position is where the last update predicts: no need to redraw
-        if (key.equals(lastKey) && !MediaProgress.drifted(lastPos, lastPosAt, lastPlaying, n.positionMs, at)) return;
+        if (key.equals(lastKey) && !MediaProgress.drifted(lastPos, lastPosAt, lastPlaying, n.positionMs, at, QuranState.speed())) return;
         lastKey = key;
         lastPos = n.positionMs;
         lastPosAt = at;

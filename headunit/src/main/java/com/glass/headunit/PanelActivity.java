@@ -99,6 +99,7 @@ public class PanelActivity extends Activity {
         panel.setOnPlayer(this::showPicker);
         panel.setOnSwitchMap(this::showMapSwitcher);
         panel.setOnOpenPlayerApp(this::openPlayerApp);
+        panel.setOnOpenQuran(this::showQuran);
         panel.setOnPlayPin(p -> { if (!Proxy.OWN.equals(p.pkg)) follower.expectStation(p.name); new PlayerSwitcher(this, follower).playPin(p); });
         panel.setOnPrayer(this::showPrayer);
         panel.setOnDrive(this::showDrive);

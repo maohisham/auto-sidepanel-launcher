@@ -34,7 +34,7 @@ import java.util.List;
  */
 public class QuranService extends Service {
 
-    static final String ACTION_PLAY = "com.glass.headunit.QURAN_PLAY", ACTION_RESUME = "com.glass.headunit.QURAN_RESUME", ACTION_STOP = "com.glass.headunit.QURAN_STOP";
+    static final String ACTION_PLAY = "com.glass.headunit.QURAN_PLAY", ACTION_RESUME = "com.glass.headunit.QURAN_RESUME", ACTION_STOP = "com.glass.headunit.QURAN_STOP", ACTION_SPEED = "com.glass.headunit.QURAN_SPEED";
     static final String EXTRA_SURAHS = "surahs";
     private static final String CHANNEL = "quran";
     private static final int NOTIFICATION_ID = 4205;
@@ -54,6 +54,13 @@ public class QuranService extends Service {
 
     /** Carries on with the last queue from where it stopped. */
     static void resume(Context ctx) { start(ctx, new Intent(ctx, QuranService.class).setAction(ACTION_RESUME)); }
+
+    /** Plays at this speed (0.5 to 2, voice pitch unchanged) and remembers it; takes effect at once while the Quran plays. */
+    static void setSpeed(Context ctx, float speed) {
+        Settings.of(ctx).setQuranSpeed(speed);
+        QuranState.setSpeed(Settings.of(ctx).quranSpeed());
+        if (QuranState.active()) start(ctx, new Intent(ctx, QuranService.class).setAction(ACTION_SPEED));
+    }
 
     static void stop(Context ctx) { ctx.getApplicationContext().stopService(new Intent(ctx, QuranService.class)); }
 
@@ -95,6 +102,7 @@ public class QuranService extends Service {
                 .setHandleAudioBecomingNoisy(true)
                 .setWakeMode(C.WAKE_MODE_NETWORK)
                 .build();
+        applySpeed();
         player.addListener(new Player.Listener() {
             @Override public void onPlaybackStateChanged(int state) {
                 if (state == Player.STATE_READY) {
@@ -133,10 +141,19 @@ public class QuranService extends Service {
         h.postDelayed(saver, SAVE_MS);
     }
 
+    /** Sets the player to the saved speed. The pitch stays at 1, so the recitation sounds the same, only slower or faster. */
+    private void applySpeed() {
+        float v = Settings.of(this).quranSpeed();
+        QuranState.setSpeed(v);
+        if (player != null) player.setPlaybackParameters(new androidx.media3.common.PlaybackParameters(v, 1f));
+        publishState();   // the panel moves its bar and lights the ayahs at the new rate
+    }
+
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         startForegroundNow();   // always, at once
         String action = intent == null ? null : intent.getAction();
         if (ACTION_STOP.equals(action)) { stopSelf(); return START_NOT_STICKY; }
+        if (ACTION_SPEED.equals(action)) { applySpeed(); return START_NOT_STICKY; }
         RadioService.stop(this);   // one built-in player at a time
         Settings s = Settings.of(this);
         s.setQuranLast(true);
@@ -282,7 +299,7 @@ public class QuranService extends Service {
     private void setState(int state) {
         long pos = player == null ? 0 : Math.max(0, player.getCurrentPosition());
         session.setPlaybackState(new PlaybackStateCompat.Builder().setActions(ACTIONS)
-                .setState(state, pos, state == PlaybackStateCompat.STATE_PLAYING ? 1f : 0f).build());
+                .setState(state, pos, state == PlaybackStateCompat.STATE_PLAYING ? QuranState.speed() : 0f).build());
     }
 
     private void publishState() {
