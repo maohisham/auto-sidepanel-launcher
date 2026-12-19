@@ -267,10 +267,19 @@ final class QuranScreen extends LinearLayout {
         tabFav.setTextColor(favouritesView ? (dark ? 0xFF06251C : 0xFFFFFFFF) : fg);
     }
 
-    /** One-tap chips: the favourites, or a few well-known surahs until there are favourites. */
+    /** One-tap chips: Juz 30 first, then the favourites, or a few well-known surahs until there are favourites. */
     private void buildChips() {
         chipRow.removeAllViews();
         List<Integer> favs = QuranList.parse(settings.quranFavs());
+        TextView juz = text("Juz 30", 14, true, fg);
+        juz.setPadding(Glass.dp(ctx, 14), Glass.dp(ctx, 10), Glass.dp(ctx, 14), Glass.dp(ctx, 10));
+        juz.setBackground(Glass.button(ctx, dark, false, false, 20));
+        juz.setClickable(true);
+        juz.setContentDescription("Play Juz 30, surahs 78 to 114");
+        juz.setOnClickListener(v -> play(Surahs.juz30()));
+        LayoutParams jlp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+        jlp.rightMargin = Glass.dp(ctx, 8);
+        chipRow.addView(juz, jlp);
         int[] picks = favs.isEmpty() ? Surahs.DEFAULT_SHORTCUTS : QuranList.order(favs);
         for (final int n : picks) {
             TextView c = text((favs.isEmpty() ? "" : "★ ") + Surahs.name(n), 14, true, fg);

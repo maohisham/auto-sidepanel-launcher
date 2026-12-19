@@ -64,4 +64,11 @@ final class Surahs {
     static int arabicCount() { return ARABIC.length; }
     static int ayahTotal() { int t = 0; for (int a : AYAHS) t += a; return t; }
     static int ayahCount() { return AYAHS.length; }
+
+    /** Juz 30 (Juz Amma): surahs 78 An-Naba to 114 An-Nas, in surah order. */
+    static int[] juz30() {
+        int[] a = new int[114 - 78 + 1];
+        for (int i = 0; i < a.length; i++) a[i] = 78 + i;
+        return a;
+    }
 }
