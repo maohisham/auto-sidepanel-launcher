@@ -82,6 +82,8 @@ public class QuranService extends Service {
     @Override public void onCreate() {
         super.onCreate();
         QuranState.setActive(true);
+        final Context appCtx = getApplicationContext();
+        new Thread(() -> QuranText.ensureIndex(appCtx, () -> h.post(this::publishMeta)), "quran-names").start();   // the Malay names, once
         NotificationManager nm = getSystemService(NotificationManager.class);
         NotificationChannel ch = new NotificationChannel(CHANNEL, "Quran", NotificationManager.IMPORTANCE_LOW);
         ch.setShowBadge(false);
@@ -266,7 +268,8 @@ public class QuranService extends Service {
         long dur = player.getDuration();
         MediaMetadataCompat.Builder b = new MediaMetadataCompat.Builder()
                 .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title())
-                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "Mishary Alafasy")
+                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, QuranText.meaning(this, currentSurah()))   // the Malay meaning, not the reciter
+                .putString(MediaMetadataCompat.METADATA_KEY_MEDIA_ID, String.valueOf(currentSurah()))
                 .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, "Quran");
         if (dur != C.TIME_UNSET && dur > 0) b.putLong(MediaMetadataCompat.METADATA_KEY_DURATION, dur);
         session.setMetadata(b.build());

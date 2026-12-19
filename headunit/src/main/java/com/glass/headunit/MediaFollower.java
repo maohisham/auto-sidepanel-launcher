@@ -339,6 +339,25 @@ final class MediaFollower {
             lyricsLoading = false;
             return;
         }
+        if (Proxy.OWN.equals(target.getPackageName()) && QuranState.active()) {
+            // the Quran: its ayahs (Arabic and Malay) take the place of lyrics, timed to the recitation
+            lyricsLoading = true;
+            int surah = 0;
+            try { surah = Integer.parseInt(str(m.getString(MediaMetadata.METADATA_KEY_MEDIA_ID))); } catch (NumberFormatException ignored) { }
+            final int n = surah;
+            new Thread(() -> {
+                Lyrics found = null;
+                try { found = QuranText.lyrics(ctx, n); } catch (Exception e) { Spike.log("quran: ayah text failed " + e.getMessage()); }
+                final Lyrics result = found;
+                handler.post(() -> {
+                    if (gen != generation) return;
+                    lyrics = result;
+                    lyricsLoading = false;
+                    publish();
+                });
+            }, "quran-ayahs").start();
+            return;
+        }
         History.record(ctx, target.getPackageName(), title, artist);
         lyricsLoading = true;
         final long dur = m.getLong(MediaMetadata.METADATA_KEY_DURATION);

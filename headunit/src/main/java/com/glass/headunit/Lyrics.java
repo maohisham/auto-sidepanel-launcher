@@ -29,6 +29,8 @@ final class Lyrics {
     final List<String> lines = new ArrayList<>();
     /** Which service answered; "lyrics.ovh" means the times are estimated, not real. */
     String source = "";
+    /** A second line under each line (the Quran's Malay translation under the Arabic), or null for ordinary lyrics. */
+    List<String> sub;
 
     private static final Pattern LRC = Pattern.compile("\\[(\\d+):(\\d+(?:\\.\\d+)?)\\]\\s*(.*)");
     private static final Pattern NOISE = Pattern.compile(

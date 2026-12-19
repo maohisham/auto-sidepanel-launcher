@@ -125,6 +125,10 @@ final class Settings {
     int speedLimit() { return sp.getInt("speedLimit", 110); }
     void setSpeedLimit(int kmh) { sp.edit().putInt("speedLimit", Math.max(40, Math.min(180, kmh))).apply(); }
 
+    /** How large the Quran's ayah text is, 0 to 6 (the Arabic and the Malay together); 2 is the normal size. */
+    int quranTextStep() { return sp.getInt("quranTextStep", 2); }
+    void setQuranTextStep(int v) { sp.edit().putInt("quranTextStep", Math.max(0, Math.min(6, v))).apply(); }
+
     /** The lyrics' own text size: -1 follows the panel's text size, 0 small, 1 medium, 2 large, 3 extra large. */
     int lyricsSize() { return sp.getInt("lyricsSize", -1); }
     void setLyricsSize(int v) { sp.edit().putInt("lyricsSize", Math.max(-1, Math.min(3, v))).apply(); }

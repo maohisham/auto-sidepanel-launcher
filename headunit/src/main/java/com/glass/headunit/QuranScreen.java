@@ -34,6 +34,7 @@ final class QuranScreen extends LinearLayout {
     private boolean favouritesView;
     private final TextView[] numberViews = new TextView[Surahs.COUNT + 1];
     private final TextView[] nameViews = new TextView[Surahs.COUNT + 1];
+    private final TextView[] subViews = new TextView[Surahs.COUNT + 1];
     private final TextView[] starViews = new TextView[Surahs.COUNT + 1];
     private final View[] rowViews = new View[Surahs.COUNT + 1];
     private TextView tabAll, tabFav, playBar, clearBar;
@@ -116,6 +117,7 @@ final class QuranScreen extends LinearLayout {
 
         buildRows();
         refresh();
+        loadMeanings();
     }
 
     // ---- building ----
@@ -202,7 +204,11 @@ final class QuranScreen extends LinearLayout {
         TextView nm = text(Surahs.name(n), 16, true, fg);
         nameViews[n] = nm;
         names.addView(nm);
-        names.addView(text(Surahs.ayahs(n) + " ayah", 12, false, dim));
+        TextView sub = text(subLine(n), 12, false, dim);
+        sub.setSingleLine();
+        sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        subViews[n] = sub;
+        names.addView(sub);
         LayoutParams np = new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
         np.leftMargin = Glass.dp(ctx, 8);
         r.addView(names, np);
@@ -226,6 +232,20 @@ final class QuranScreen extends LinearLayout {
         updateTabs();
         updateBars();
         if (favouritesView) applyFilter();
+    }
+
+    /** "Pembukaan · 7 ayah": the Malay meaning of the name (once it has been fetched) and the number of ayahs. */
+    private String subLine(int n) {
+        String m = QuranText.meaning(ctx, n);
+        return (m.isEmpty() ? "" : m + " · ") + Surahs.ayahs(n) + " ayah";
+    }
+
+    /** The first time, the Malay names are fetched from Home Assistant in the background and the rows are filled in. */
+    private void loadMeanings() {
+        final Context app = ctx.getApplicationContext();
+        new Thread(() -> QuranText.ensureIndex(app, () -> post(() -> {
+            for (int n = 1; n <= Surahs.COUNT; n++) if (subViews[n] != null) subViews[n].setText(subLine(n));
+        })), "quran-names").start();
     }
 
     private void updateRow(int n) {

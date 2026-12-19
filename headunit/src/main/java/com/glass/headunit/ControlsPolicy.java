@@ -8,7 +8,7 @@ final class ControlsPolicy {
     private ControlsPolicy() { }
 
     /** Radio apps have no lyrics: the panel shows a station card instead. Only VRadio is known as radio. */
-    static boolean isRadio(String pkg) { return Proxy.VRADIO.equals(pkg) || Proxy.OWN.equals(pkg); }
+    static boolean isRadio(String pkg) { return Proxy.VRADIO.equals(pkg) || (Proxy.OWN.equals(pkg) && !QuranState.active()); }   // the built-in player is radio unless it plays the Quran, which has a length, seeking and ayahs
 
     /** Shuffle only for a music player that offers it; never for VRadio or when nothing is playing. */
     static boolean showShuffle(String pkg, long actions) {
@@ -25,7 +25,6 @@ final class ControlsPolicy {
     /** The progress bar needs a track length; a live stream has none. */
     static boolean showProgress(String pkg, long durationMs) {
         if (pkg == null) return false;
-        if (Proxy.OWN.equals(pkg) && QuranState.active()) return durationMs > 0;   // a surah has a length; the radio does not
         if (isRadio(pkg)) return false;
         return durationMs > 0;
     }
