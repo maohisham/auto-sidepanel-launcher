@@ -261,8 +261,8 @@ final class QuranScreen extends LinearLayout {
     private void updateTabs() {
         int favCount = QuranList.parse(settings.quranFavs()).size();
         tabFav.setText("★ Favourites (" + favCount + ")");
-        tabAll.setBackground(favouritesView ? Glass.button(ctx, dark, false, false, 12) : Glass.solidAccent(ctx, dark));
-        tabFav.setBackground(favouritesView ? Glass.solidAccent(ctx, dark) : Glass.button(ctx, dark, false, false, 12));
+        tabAll.setBackground(favouritesView ? Glass.button(ctx, dark, false, false, 12) : Glass.solidAccentRect(ctx, dark, 12));
+        tabFav.setBackground(favouritesView ? Glass.solidAccentRect(ctx, dark, 12) : Glass.button(ctx, dark, false, false, 12));
         tabAll.setTextColor(favouritesView ? fg : (dark ? 0xFF06251C : 0xFFFFFFFF));
         tabFav.setTextColor(favouritesView ? (dark ? 0xFF06251C : 0xFFFFFFFF) : fg);
     }
