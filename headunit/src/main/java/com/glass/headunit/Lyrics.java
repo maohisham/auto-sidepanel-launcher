@@ -31,6 +31,8 @@ final class Lyrics {
     String source = "";
     /** A second line under each line (the Quran's Malay translation under the Arabic), or null for ordinary lyrics. */
     List<String> sub;
+    /** Tajwid colour stretches for each line (see TajwidMarkup.Parsed.marks), or null; an entry is null when that ayah has none. */
+    List<int[]> marks;
 
     private static final Pattern LRC = Pattern.compile("\\[(\\d+):(\\d+(?:\\.\\d+)?)\\]\\s*(.*)");
     private static final Pattern NOISE = Pattern.compile(

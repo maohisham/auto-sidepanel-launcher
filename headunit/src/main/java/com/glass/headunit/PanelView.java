@@ -504,8 +504,14 @@ final class PanelView extends LinearLayout {
         return b;
     }
 
+    /** What the ayah lines depend on: the saved text size and whether tajwid colours are on. A change rebuilds the lines. */
+    private int quranKey() {
+        Settings s = Settings.of(getContext());
+        return s.quranTextStep() * 2 + (s.quranTajwid() ? 1 : 0);
+    }
+
     /** One ayah as it shows in the list: the Arabic in the Amiri Quran font, larger, then the Malay beneath, both scaled by the saved size. */
-    private CharSequence ayahText(String arabic, String malay) {
+    private CharSequence ayahText(String arabic, String malay, int[] marks) {
         if (amiriQuran == null) {
             try { amiriQuran = Typeface.createFromAsset(getContext().getAssets(), "fonts/AmiriQuran.ttf"); }
             catch (RuntimeException e) { amiriQuran = Typeface.DEFAULT; }
@@ -514,6 +520,13 @@ final class PanelView extends LinearLayout {
         SpannableStringBuilder sb = new SpannableStringBuilder(arabic);
         sb.setSpan(new TypefaceSpan(amiriQuran), 0, arabic.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         sb.setSpan(new RelativeSizeSpan(1.6f * f), 0, arabic.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        if (marks != null && Settings.of(getContext()).quranTajwid()) {
+            for (int k = 0; k + 2 < marks.length; k += 3) {
+                int c = TajwidMarkup.color(marks[k + 2]);
+                if (c != 0 && marks[k] >= 0 && marks[k + 1] <= arabic.length() && marks[k] < marks[k + 1])
+                    sb.setSpan(new android.text.style.ForegroundColorSpan(c), marks[k], marks[k + 1], Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+        }
         if (!malay.isEmpty()) {
             int from = sb.length() + 1;
             sb.append('\n').append(malay);
@@ -1582,7 +1595,7 @@ final class PanelView extends LinearLayout {
         }
         title.setVisibility(VISIBLE);
         artist.setVisibility(artist.getText().length() == 0 ? GONE : VISIBLE);
-        if (now.lyrics != shownLyrics || (now.lyrics.sub != null && shownQuranStep != Settings.of(getContext()).quranTextStep())) rebuildLines();
+        if (now.lyrics != shownLyrics || (now.lyrics.sub != null && shownQuranStep != quranKey())) rebuildLines();
         int idx = now.lyrics.lastNonEmptyAtOrBefore(now.line);
         light(idx, idx < 0);
     }
@@ -1623,12 +1636,12 @@ final class PanelView extends LinearLayout {
         header.setPadding(0, dp(8), 0, dp(16));
         lyricList.addView(header);
         final List<String> subs = now.lyrics.sub;
-        shownQuranStep = Settings.of(getContext()).quranTextStep();
+        shownQuranStep = quranKey();
         for (int i = 0; i < now.lyrics.lines.size(); i++) {
             String l = now.lyrics.lines.get(i);
             TextView t = lyricText(PanelFit.lyricSp(shortPanel), false, PanelStyle.dim(dark));
             if (subs != null) {
-                t.setText(ayahText(l, i < subs.size() ? subs.get(i) : ""));
+                t.setText(ayahText(l, i < subs.size() ? subs.get(i) : "", now.lyrics.marks == null ? null : now.lyrics.marks.get(i)));
                 t.setGravity(Gravity.CENTER_HORIZONTAL);
             } else {
                 t.setText(l.isEmpty() ? " " : l);
@@ -1655,6 +1668,7 @@ final class PanelView extends LinearLayout {
             t.setTextSize(TypedValue.COMPLEX_UNIT_SP, lyricSp(lit ? PanelFit.lyricLitSp(shortPanel) : PanelFit.lyricSp(shortPanel)));
             t.setTypeface(Typeface.DEFAULT, lit ? Typeface.BOLD : Typeface.NORMAL);
             t.setTextColor(lit ? fg : dim);
+            if (now.lyrics != null && now.lyrics.sub != null) t.setAlpha(lit ? 1f : 0.55f);   // the coloured letters of the lines around stay quieter
         }
         final View target = headerLit || idx < 0 ? header : lineViews.get(idx);
         scroll.post(() -> scroll.smoothScrollTo(0, LyricFocus.scrollFor(target.getTop(), target.getHeight(), scroll.getHeight(), lyricList.getHeight())));

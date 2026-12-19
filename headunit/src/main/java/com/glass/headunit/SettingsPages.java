@@ -116,6 +116,7 @@ final class SettingsPages {
         }
         body.addView(w.segments("Space to keep", labels, at, i -> s.setQuranCacheMb(QuranCacheSize.MB_OPTIONS[i])));
         body.addView(w.note("A new size applies the next time the app starts."));
+        body.addView(w.switchRow("Tajwid colours", "Colours the Arabic ayahs by rule while a surah plays (as on your Home Assistant pages)", s.quranTajwid(), s::setQuranTajwid));
         body.addView(w.note("The Quran text is shown in the Amiri Quran font by the Amiri Project Authors (SIL Open Font License 1.1). The words come from your Home Assistant; the ayah times from mp3quran.net."));
         body.addView(used);
         body.addView(w.bigButton("Clear downloaded surahs", () -> {
