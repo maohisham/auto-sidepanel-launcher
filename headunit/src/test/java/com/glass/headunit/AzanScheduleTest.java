@@ -71,9 +71,22 @@ public class AzanScheduleTest {
     }
 
     @Test
-    public void lateAzanIsSkippedAfterThreeMinutes() {
-        assertTrue(AzanSchedule.fresh(at(7, 13, 10), at(7, 13, 10)));
-        assertTrue(AzanSchedule.fresh(at(7, 13, 10), at(7, 13, 13)));
-        assertFalse(AzanSchedule.fresh(at(7, 13, 10), at(7, 13, 14)));
+    public void lateAzanIsSkippedAfter45Seconds() {
+        long due = at(7, 13, 10);
+        assertTrue(AzanSchedule.fresh(due, due));
+        assertTrue(AzanSchedule.fresh(due, due + 44_000L));
+        assertFalse(AzanSchedule.fresh(due, due + 60_000L));
+    }
+
+    @Test
+    public void playsOnlyWhenTheTimeIsReachedWhileTheUnitIsOn() {
+        long due = at(7, 13, 10);
+        long bootedEarlier = due - 3_600_000L;
+        assertTrue(AzanSchedule.shouldPlay(due, due + 2_000L, bootedEarlier));
+        // the unit started after the prayer time: no azan, even a few seconds after
+        assertFalse(AzanSchedule.shouldPlay(due, due + 10_000L, due + 5_000L));
+        // late catch-up and a missing time never play
+        assertFalse(AzanSchedule.shouldPlay(due, due + 120_000L, bootedEarlier));
+        assertFalse(AzanSchedule.shouldPlay(0, due, bootedEarlier));
     }
 }

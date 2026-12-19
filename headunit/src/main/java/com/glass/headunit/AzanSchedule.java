@@ -13,7 +13,7 @@ final class AzanSchedule {
 
     static final String[] PRAYERS = {"Subuh", "Zohor", "Asar", "Maghrib", "Isyak"};
     /** An azan that fires later than this (the unit was asleep) is skipped rather than played late. */
-    static final long GRACE_MS = 3 * 60_000L;
+    static final long GRACE_MS = 45_000L;
 
     static final class Next {
         final String name;
@@ -48,4 +48,13 @@ final class AzanSchedule {
 
     /** True while an azan due at dueMs may still play at nowMs. */
     static boolean fresh(long dueMs, long nowMs) { return nowMs - dueMs <= GRACE_MS; }
+
+    /**
+     * Plays only when the prayer time was reached while the unit was already on: it fires on time (not a late catch-up
+     * after a sleep or a clock jump) and the time is not before this boot. bootMs is now minus the time since boot;
+     * a clock that jumps forward at startup moves it forward too, so such a catch-up is skipped.
+     */
+    static boolean shouldPlay(long dueMs, long nowMs, long bootMs) {
+        return dueMs > 0 && fresh(dueMs, nowMs) && dueMs >= bootMs;
+    }
 }

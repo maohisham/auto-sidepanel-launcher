@@ -49,7 +49,8 @@ public class AzanService extends Service {
         begun = true;
         Settings s = Settings.of(this);
         if (!test && (!s.azan() || !s.azanPrayer(prayer))) { Spike.log("azan: " + prayer + " is switched off"); finish(); return START_NOT_STICKY; }
-        if (!test && !AzanSchedule.fresh(at, System.currentTimeMillis())) { Spike.log("azan: " + prayer + " was too late, skipped"); finish(); return START_NOT_STICKY; }
+        long nowMs = System.currentTimeMillis();
+        if (!test && !AzanSchedule.shouldPlay(at, nowMs, nowMs - android.os.SystemClock.elapsedRealtime())) { Spike.log("azan: " + prayer + " time had already passed (late or before this start), skipped"); finish(); return START_NOT_STICKY; }
         am = getSystemService(AudioManager.class);
         int mode = am.getMode();
         if (mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION || mode == AudioManager.MODE_RINGTONE) {
