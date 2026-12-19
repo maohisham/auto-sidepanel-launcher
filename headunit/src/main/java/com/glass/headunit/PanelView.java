@@ -364,6 +364,7 @@ final class PanelView extends LinearLayout {
     }
 
     /** A tap on the app chip: open that player's own app. */
+    void setOnOpenQuran(Runnable r) { onOpenQuran = r; }
     void setOnOpenPlayerApp(java.util.function.Consumer<String> c) { onOpenPlayerApp = c; }
 
     void setOnPrayer(Runnable r) { onPrayer = r; }
@@ -470,6 +471,7 @@ final class PanelView extends LinearLayout {
         if (prayer != null) Prayer.recompute(prayer);
         bindTop();
         bindProgress();
+        followLongAyah();
         if (now.pkg == null) bindLyricsArea();
         if (++tickCount % 5 == 0) bindBanners();
     }
@@ -559,8 +561,17 @@ final class PanelView extends LinearLayout {
     private void bindAppChip() {
         if (appChip == null) return;
         String pkg = TopIcons.player(now.pkg, Settings.of(getContext()).lastPlayer());
-        if (java.util.Objects.equals(pkg, chipPkg) && appChip.getVisibility() == VISIBLE) return;
+        boolean quran = quranCard();
+        if (java.util.Objects.equals(pkg, chipPkg) && quran == chipQuran && appChip.getVisibility() == VISIBLE) return;
         chipPkg = pkg;
+        chipQuran = quran;
+        if (quran) {
+            appChip.setText("Quran ›");
+            appChip.setContentDescription("Open the Quran surah list");
+            appChip.setCompoundDrawables(null, null, null, null);
+            appChip.setVisibility(VISIBLE);
+            return;
+        }
         boolean installed = false;
         if (pkg != null) {
             try { installed = getContext().getPackageManager().getLaunchIntentForPackage(pkg) != null; } catch (Exception ignored) { }
@@ -650,11 +661,14 @@ final class PanelView extends LinearLayout {
     private java.util.function.Consumer<Pin> onPlayPin;
     private android.animation.ObjectAnimator livePulse;
     private LinearLayout chipRow;
+    private TextView speedBtn;   // Quran playback speed: tap steps 0.5x, 0.75x, 1x, 1.25x, 1.5x, 2x, hold goes back to 1x
     private TextView[] sizeButtons;   // Arabic smaller and larger, Malay smaller and larger: in the player card's top row, for the Quran
     private int shownQuranStep = -1;
     private static Typeface amiriQuran;
     private String chipPkg;
     private java.util.function.Consumer<String> onOpenPlayerApp;
+    private Runnable onOpenQuran;      // the Quran card's chip opens the surah list
+    private boolean chipQuran;
     private final GestureGate gate = new GestureGate();   // a swipe that skipped, or a hold that pinned, is not also a tap
 
     private void build() {
@@ -866,9 +880,12 @@ final class PanelView extends LinearLayout {
         appChip.setClickable(true);
         appChip.setContentDescription("Open the player's own app");
         appChip.setVisibility(GONE);
-        appChip.setOnClickListener(v -> { if (chipPkg != null && onOpenPlayerApp != null) onOpenPlayerApp.accept(chipPkg); });
+        appChip.setOnClickListener(v -> {
+            if (quranCard()) { if (onOpenQuran != null) onOpenQuran.run(); return; }   // the Quran has no app of its own: the chip is its surah list
+            if (chipPkg != null && onOpenPlayerApp != null) onOpenPlayerApp.accept(chipPkg);
+        });
         sizeButtons = new TextView[]{
-                sizeButton("ع−", "Smaller Arabic", true, -1), sizeButton("ع+", "Larger Arabic", true, 1),
+                sizeButton("\u202Dع−\u202C", "Smaller Arabic", true, -1), sizeButton("\u202Dع+\u202C", "Larger Arabic", true, 1),
                 sizeButton("A−", "Smaller Malay translation", false, -1), sizeButton("A+", "Larger Malay translation", false, 1)};
         for (TextView b : sizeButtons) chipRow.addView(b);
         chipRow.addView(appChip);
@@ -920,6 +937,25 @@ final class PanelView extends LinearLayout {
         prevBtn = icon(Icon.PREV, "Previous", PanelFit.buttonDp(shortPanel) + 4, IconView.Style.NORMAL, () -> { if (controls != null) controls.previous(); });
         mainBtn = icon(Icon.PLAY, "Play", PanelFit.playDp(shortPanel), IconView.Style.MAIN, () -> { if (controls != null) { if (now.playing) controls.pause(); else controls.play(); } });
         nextBtn = icon(Icon.NEXT, "Next", PanelFit.buttonDp(shortPanel) + 4, IconView.Style.NORMAL, () -> { if (controls != null) controls.next(); });
+        speedBtn = text(14, true, fg);
+        speedBtn.setGravity(Gravity.CENTER);
+        speedBtn.setPadding(dp(10), dp(6), dp(10), dp(6));
+        speedBtn.setMinWidth(dp(54));
+        speedBtn.setBackground(Cards.raised(getContext(), dark));
+        speedBtn.setClickable(true);
+        speedBtn.setVisibility(GONE);
+        speedBtn.setContentDescription("Playback speed");
+        speedBtn.setOnClickListener(v -> {
+            if (!gate.tapAllowed()) return;
+            QuranService.setSpeed(getContext(), QuranSpeed.next(Settings.of(getContext()).quranSpeed()));
+            bindQuranSpeed();
+        });
+        speedBtn.setOnLongClickListener(v -> {
+            QuranService.setSpeed(getContext(), 1f);
+            bindQuranSpeed();
+            return true;
+        });
+        mediaRow.addView(speedBtn);
         mediaRow.addView(shuffleBtn);
         mediaRow.addView(new View(getContext()), new LayoutParams(0, 1, 1f));
         mediaRow.addView(prevBtn);
@@ -1303,6 +1339,7 @@ final class PanelView extends LinearLayout {
                 postDelayed(regrid, 150);   // a split drag fires many sizes: draw the grid once it settles
             }
         }
+        post(this::relayoutPlayer);   // the Quran card lays out differently on a wide panel
         boolean s = PanelFit.isShort(Math.round(h / getResources().getDisplayMetrics().density));
         if (s != shortPanel) { shortPanel = s; post(this::build); return; }   // a short panel: the compact player, so its buttons fit
         if (headerScroll != null) headerScroll.setMaxHeightPx(HeaderCap.maxPx(h, dp(PanelFit.belowHeaderMinDp(shortPanel))));
@@ -1394,10 +1431,31 @@ final class PanelView extends LinearLayout {
         bindProgress();
     }
 
+    /** True while the Quran is what the card shows. */
+    private boolean quranCard() { return now != null && now.pkg != null && Proxy.OWN.equals(now.pkg) && QuranState.active(); }
+
+    /** The speed button's text: the speed now, in the accent colour when it is not normal. */
+    private void bindQuranSpeed() {
+        float v = Settings.of(getContext()).quranSpeed();
+        speedBtn.setText(QuranSpeed.label(v));
+        speedBtn.setTextColor(v == 1f ? PanelStyle.fg(dark) : PanelStyle.accent(dark));
+    }
+
+    /** The Quran card is laid out tighter than a song's, so the ayahs get the room: the size buttons sit in the song row, and on a wide panel the bar and the buttons share one row. */
+    private boolean quranWide() { return quranCard() && panelWidthDp() >= 700; }
+
+    /** Puts the controls and the chip where they belong again, after the panel's width or the player changed. */
+    private void relayoutPlayer() {
+        if (now == null || now.pkg == null) return;
+        boolean radio = ControlsPolicy.isRadio(now.pkg);
+        placeControls(radio);
+        placeChip(radio);
+    }
+
     /** The app chip rides at the top right of the player card, or of the station picture for radio. */
     private void placeChip(boolean radio) {
         // on a short panel it sits at the end of the song row, so it costs no row of its own
-        ViewGroup want = radio ? radioArea : shortPanel ? songRow : nowBox;
+        ViewGroup want = radio ? radioArea : shortPanel || quranWide() ? songRow : nowBox;
         if (chipRow == null || chipRow.getParent() == want) return;
         if (chipRow.getParent() != null) ((ViewGroup) chipRow.getParent()).removeView(chipRow);
         if (want == songRow) {
@@ -1412,7 +1470,21 @@ final class PanelView extends LinearLayout {
     /** Where the buttons live: at the bottom of the player card, or under the station card for radio. */
     private void placeControls(boolean radio) {
         boolean own = radio && Proxy.OWN.equals(now.pkg);
-        ViewGroup want = own ? ownBar : radio ? radioArea : nowBox;
+        boolean quran = !radio && quranCard(), wide = quran && quranWide();
+        speedBtn.setVisibility(quran ? VISIBLE : GONE);
+        if (quran) bindQuranSpeed();
+        // the Quran card: small buttons (the short-panel sizes), and the bar and the buttons share a row when there is width
+        prevBtn.setSizeDp(iconDp(PanelFit.buttonDp(shortPanel || quran) + (quran ? 0 : 4)));
+        nextBtn.setSizeDp(iconDp(PanelFit.buttonDp(shortPanel || quran) + (quran ? 0 : 4)));
+        mainBtn.setSizeDp(iconDp(PanelFit.playDp(shortPanel || quran)));
+        progRow.setPadding(0, dp(quran ? 2 : shortPanel ? 4 : 8), 0, 0);
+        LayoutParams bl = (LayoutParams) barBox.getLayoutParams();
+        if (bl != null) {
+            bl.width = wide ? 0 : LayoutParams.MATCH_PARENT;
+            bl.weight = wide ? 1f : 0f;
+            barBox.setLayoutParams(bl);
+        }
+        ViewGroup want = own ? ownBar : wide ? progRow : radio ? radioArea : nowBox;
         if (mediaRow.getParent() == want) return;
         if (mediaRow.getParent() != null) ((ViewGroup) mediaRow.getParent()).removeView(mediaRow);
         if (own) {
@@ -1420,8 +1492,14 @@ final class PanelView extends LinearLayout {
             want.addView(mediaRow, new LayoutParams(dp(RadioGridFit.dense(panelWidthDp()) ? 190 : 240), LayoutParams.WRAP_CONTENT));
             return;
         }
+        if (wide) {
+            LayoutParams wp = new LayoutParams(dp(250), LayoutParams.WRAP_CONTENT);
+            wp.leftMargin = dp(12);
+            want.addView(mediaRow, wp);
+            return;
+        }
         LayoutParams lp = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(radio ? 16 : shortPanel ? 4 : 10);
+        lp.topMargin = dp(radio ? 16 : quran ? 0 : shortPanel ? 4 : 10);
         want.addView(mediaRow, radio ? want.indexOfChild(radioBox) + 1 : want.getChildCount(), lp);
     }
 
@@ -1430,7 +1508,7 @@ final class PanelView extends LinearLayout {
         if (progRow.getVisibility() != VISIBLE || barBox.getVisibility() != VISIBLE) return;
         if (mediaBar.isDragging()) return;                      // the finger owns the bar while it is down
         long nowMs = SystemClock.elapsedRealtime();
-        long pos = MediaProgress.extrapolate(now.positionMs, nowReceivedAt, nowMs, now.playing, now.durationMs);
+        long pos = MediaProgress.extrapolate(now.positionMs, nowReceivedAt, nowMs, now.playing, now.durationMs, QuranState.speed());
         if (held) {
             // just released: keep the dragged spot until the player reports it (or a couple of seconds pass)
             if (SeekRule.holdDragged(releasedAt, nowMs) && !SeekRule.caughtUp(heldMs, pos)) pos = heldMs;
@@ -1673,6 +1751,26 @@ final class PanelView extends LinearLayout {
             if (now.lyrics != null && now.lyrics.sub != null) t.setAlpha(lit ? 1f : 0.55f);   // the coloured letters of the lines around stay quieter
         }
         final View target = headerLit || idx < 0 ? header : lineViews.get(idx);
-        scroll.post(() -> scroll.smoothScrollTo(0, LyricFocus.scrollFor(target.getTop(), target.getHeight(), scroll.getHeight(), lyricList.getHeight())));
+        final boolean ayah = now.lyrics != null && now.lyrics.sub != null && !headerLit && idx >= 0;
+        scroll.post(() -> {
+            int vh = scroll.getHeight();
+            boolean tall = ayah && LyricFocus.tooTall(target.getHeight(), vh);   // a long ayah: show it from its first line, then slide down as it is recited
+            scroll.smoothScrollTo(0, tall ? LyricFocus.scrollForTall(target.getTop(), target.getHeight(), vh, lyricList.getHeight(), 0f)
+                    : LyricFocus.scrollFor(target.getTop(), target.getHeight(), vh, lyricList.getHeight()));
+        });
+    }
+
+    /** Once a second: an ayah too tall for the view slides up as it is recited, so none of it is cut off. Done a little before the end so the Malay at the bottom can be read. */
+    private void followLongAyah() {
+        if (now == null || now.lyrics == null || now.lyrics.sub == null || scroll.getVisibility() != VISIBLE) return;
+        if (litLine < 0 || litLine >= lineViews.size() || litLine >= now.lyrics.times.size()) return;
+        TextView t = lineViews.get(litLine);
+        int vh = scroll.getHeight();
+        if (vh <= 0 || !LyricFocus.tooTall(t.getHeight(), vh)) return;
+        long pos = MediaProgress.extrapolate(now.positionMs, nowReceivedAt, SystemClock.elapsedRealtime(), now.playing, now.durationMs, QuranState.speed());
+        long start = now.lyrics.times.get(litLine);
+        long end = litLine + 1 < now.lyrics.times.size() ? now.lyrics.times.get(litLine + 1) : now.durationMs;
+        float frac = end > start ? (pos - start) / (float) (end - start) : 0f;
+        scroll.smoothScrollTo(0, LyricFocus.scrollForTall(t.getTop(), t.getHeight(), vh, lyricList.getHeight(), frac / 0.85f));
     }
 }
