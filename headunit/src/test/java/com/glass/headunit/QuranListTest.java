@@ -63,4 +63,11 @@ public class QuranListTest {
         assertEquals("12:40", QuranList.clock(760_000));
         assertEquals("1:02:05", QuranList.clock(3_725_000));
     }
+
+    @Test public void juz30IsSurah78To114InOrder() {
+        int[] a = Surahs.juz30();
+        assertEquals(37, a.length);
+        assertEquals(78, a[0]);
+        assertEquals(114, a[36]);
+    }
 }
