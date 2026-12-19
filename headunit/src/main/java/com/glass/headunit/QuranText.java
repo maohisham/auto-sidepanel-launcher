@@ -74,6 +74,16 @@ final class QuranText {
         return out;
     }
 
+    /** Ayah 1 of every surah but Al-Fatihah and At-Tawbah starts with the Bismillah's four words in the Home Assistant text: it is not part of the ayah, so it is dropped (as on the Home Assistant Quran pages). */
+    static String withoutBismillah(String arabic, int surah, int ayah) {
+        if (ayah != 1 || surah == 1 || surah == 9) return arabic;
+        String[] w = arabic.split(" ");
+        if (w.length <= 4) return arabic;
+        StringBuilder sb = new StringBuilder();
+        for (int i = 4; i < w.length; i++) sb.append(i > 4 ? " " : "").append(w[i]);
+        return sb.toString();
+    }
+
     private static String clean(String s) { return s.replace("\uFEFF", "").trim(); }
 
     /** The start time in ms of each ayah from mp3quran.net's ayat_timing answer, in ayah order; empty when it makes no sense. */
@@ -184,6 +194,29 @@ final class QuranText {
         if (onDone != null) onDone.run();
     }
 
+    /** Tajwid colours from alquran.cloud (kept once fetched). An ayah whose words do not match the plain text stays plain. */
+    private static void addTajwid(Context ctx, int n, List<String[]> ayahs, Lyrics l) {
+        File f = new File(dir(ctx), "j" + three(n) + ".json");
+        String j = read(f);
+        if (j == null) {
+            j = fetch("https://api.alquran.cloud/v1/surah/" + n + "/quran-tajweed");
+            if (j == null || TajwidMarkup.parseSurah(j).isEmpty()) { Spike.log("quran: no tajwid colours for surah " + n); return; }
+            write(f, j);
+        }
+        java.util.Map<Integer, String> raw = TajwidMarkup.parseSurah(j);
+        List<int[]> marks = new ArrayList<>();
+        int fitted = 0;
+        for (int i = 0; i < ayahs.size(); i++) {
+            TajwidMarkup.Parsed p = TajwidMarkup.fit(raw.get(i + 1), n, i + 1, ayahs.get(i)[0]);
+            if (p == null) { marks.add(null); continue; }
+            l.lines.set(i, p.text);   // the tajwid edition's own text, so the colours land on the right letters
+            marks.add(p.marks);
+            fitted++;
+        }
+        if (fitted > 0) l.marks = marks;
+        Spike.log("quran: tajwid fits " + fitted + " of " + ayahs.size() + " ayahs of surah " + n);
+    }
+
     /** The lyrics for surah n, from what is kept or fetched now; null when either the words or the times are not available. Blocking. */
     static Lyrics lyrics(Context ctx, int n) {
         if (n < 1 || n > 114) return null;
@@ -202,9 +235,12 @@ final class QuranText {
             if (ti == null || parseStarts(ti).length == 0) { Spike.log("quran: could not fetch the ayah times of surah " + n); return null; }
             write(time, ti);
         }
-        Lyrics l = lyrics(parseAyahs(t), parseStarts(ti));
-        if (l == null) Spike.log("quran: the text and the times of surah " + n + " do not match");
-        else Spike.log("quran: " + l.lines.size() + " ayahs ready for surah " + n);
+        List<String[]> ayahs = parseAyahs(t);
+        if (!ayahs.isEmpty()) ayahs.get(0)[0] = withoutBismillah(ayahs.get(0)[0], n, 1);
+        Lyrics l = lyrics(ayahs, parseStarts(ti));
+        if (l == null) { Spike.log("quran: the text and the times of surah " + n + " do not match"); return null; }
+        addTajwid(ctx, n, ayahs, l);
+        Spike.log("quran: " + l.lines.size() + " ayahs ready for surah " + n + (l.marks == null ? "" : " with tajwid"));
         return l;
     }
 }

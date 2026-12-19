@@ -63,4 +63,13 @@ public class QuranTextTest {
         assertTrue(QuranText.scale(6) > 1.55f);
         assertEquals(QuranText.scale(6), QuranText.scale(99), 0.001f);
     }
+
+    @Test public void theBismillahIsDroppedFromAyahOneExceptInFatihahAndTawbah() {
+        String ar = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ الٓمٓ";
+        assertEquals("الٓمٓ", QuranText.withoutBismillah(ar, 2, 1));
+        assertEquals(ar, QuranText.withoutBismillah(ar, 1, 1));     // Al-Fatihah: it is ayah 1
+        assertEquals(ar, QuranText.withoutBismillah(ar, 9, 1));     // At-Tawbah has none to drop
+        assertEquals(ar, QuranText.withoutBismillah(ar, 2, 2));     // only ayah 1
+        assertEquals("a b c d", QuranText.withoutBismillah("a b c d", 2, 1));   // four words or fewer: nothing to cut
+    }
 }

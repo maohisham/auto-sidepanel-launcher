@@ -125,6 +125,10 @@ final class Settings {
     int speedLimit() { return sp.getInt("speedLimit", 110); }
     void setSpeedLimit(int kmh) { sp.edit().putInt("speedLimit", Math.max(40, Math.min(180, kmh))).apply(); }
 
+    /** Colour the Quran's ayahs by tajwid rule. On by default. */
+    boolean quranTajwid() { return sp.getBoolean("quranTajwid", true); }
+    void setQuranTajwid(boolean v) { sp.edit().putBoolean("quranTajwid", v).apply(); }
+
     /** How large the Quran's ayah text is, 0 to 6 (the Arabic and the Malay together); 2 is the normal size. */
     int quranTextStep() { return sp.getInt("quranTextStep", 2); }
     void setQuranTextStep(int v) { sp.edit().putInt("quranTextStep", Math.max(0, Math.min(6, v))).apply(); }
