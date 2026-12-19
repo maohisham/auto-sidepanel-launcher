@@ -133,6 +133,12 @@ final class Settings {
     int quranTextStep() { return sp.getInt("quranTextStep", 2); }
     void setQuranTextStep(int v) { sp.edit().putInt("quranTextStep", Math.max(0, Math.min(6, v))).apply(); }
 
+    /** The Arabic and the Malay sizes are set apart, 0 to 6 each; they start from the one size saved before they were split. */
+    int quranArabicStep() { return sp.getInt("quranArabicStep", quranTextStep()); }
+    void setQuranArabicStep(int v) { sp.edit().putInt("quranArabicStep", Math.max(0, Math.min(6, v))).apply(); }
+    int quranMalayStep() { return sp.getInt("quranMalayStep", quranTextStep()); }
+    void setQuranMalayStep(int v) { sp.edit().putInt("quranMalayStep", Math.max(0, Math.min(6, v))).apply(); }
+
     /** The lyrics' own text size: -1 follows the panel's text size, 0 small, 1 medium, 2 large, 3 extra large. */
     int lyricsSize() { return sp.getInt("lyricsSize", -1); }
     void setLyricsSize(int v) { sp.edit().putInt("lyricsSize", Math.max(-1, Math.min(3, v))).apply(); }

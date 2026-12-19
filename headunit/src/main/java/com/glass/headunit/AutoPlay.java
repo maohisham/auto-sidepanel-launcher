@@ -104,6 +104,10 @@ final class AutoPlay {
                     + "', installed " + installed + ", playing " + playing + ", " + SystemClock.elapsedRealtime() / 1000 + " s since start-up)");
             return;
         }
+        if (AutoPlayPolicy.radioInsteadOfQuran(pkg, s.quranLast())) {
+            s.setQuranLast(false);   // Proxy.wake then starts the radio, not the Quran
+            Spike.log("auto-play: the Quran was the last thing played; starting the radio instead");
+        }
         Spike.log("auto-play: resuming " + pkg);
         new PlayerSwitcher(app, null).resume(pkg);
         H.postDelayed(() -> nudge(app, pkg), CHECK_MS);

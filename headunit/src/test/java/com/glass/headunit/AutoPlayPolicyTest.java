@@ -70,4 +70,10 @@ public class AutoPlayPolicyTest {
         assertTrue(AutoPlayPolicy.busy(3, false));   // MODE_IN_COMMUNICATION
         assertTrue(AutoPlayPolicy.busy(0, true));
     }
+
+    @Test public void theQuranIsNeverTheOneThatComesBackAtStartUp() {
+        assertTrue(AutoPlayPolicy.radioInsteadOfQuran(Proxy.OWN, true));
+        assertFalse(AutoPlayPolicy.radioInsteadOfQuran(Proxy.OWN, false));          // the radio was last: it stays the radio
+        assertFalse(AutoPlayPolicy.radioInsteadOfQuran("com.spotify.music", true));  // another player is not touched
+    }
 }

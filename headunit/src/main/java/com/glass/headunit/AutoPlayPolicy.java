@@ -5,6 +5,9 @@ final class AutoPlayPolicy {
 
     private AutoPlayPolicy() { }
 
+    /** The built-in player's last use was the Quran: at start-up it is the radio that comes back, never the Quran. */
+    static boolean radioInsteadOfQuran(String lastPlayer, boolean quranWasLast) { return Proxy.OWN.equals(lastPlayer) && quranWasLast; }
+
     /** Only when the setting is on, a last player is known and still installed, nothing is playing, and we have not tried yet this start. */
     static boolean shouldStart(boolean enabled, String lastPlayer, boolean installed, boolean anythingPlaying, boolean alreadyTried) {
         if (!enabled || alreadyTried || anythingPlaying || !installed) return false;
