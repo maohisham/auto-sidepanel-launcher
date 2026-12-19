@@ -5,7 +5,11 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
 import android.os.SystemClock;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
 import android.text.TextUtils;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.TypefaceSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -478,6 +482,46 @@ final class PanelView extends LinearLayout {
 
     private int dp(float v) { return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics())); }
 
+    /** A small A− or A+ that makes the Quran's Arabic and Malay text smaller or larger, and is remembered. */
+    private TextView sizeButton(String label, String description, final int delta) {
+        TextView b = text(13, true, PanelStyle.fg(dark));
+        b.setText(label);
+        b.setGravity(Gravity.CENTER_VERTICAL);
+        b.setPadding(dp(12), dp(6), dp(12), dp(6));
+        b.setBackground(Cards.raised(getContext(), dark));
+        b.setClickable(true);
+        b.setContentDescription(description);
+        b.setVisibility(GONE);
+        LayoutParams lp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+        lp.rightMargin = dp(8);
+        b.setLayoutParams(lp);
+        b.setOnClickListener(v -> {
+            Settings s = Settings.of(getContext());
+            s.setQuranTextStep(s.quranTextStep() + delta);
+            shownLyrics = null;   // rebuild the lines at the new size
+            if (now != null) bindLyricsArea();
+        });
+        return b;
+    }
+
+    /** One ayah as it shows in the list: the Arabic in the Amiri Quran font, larger, then the Malay beneath, both scaled by the saved size. */
+    private CharSequence ayahText(String arabic, String malay) {
+        if (amiriQuran == null) {
+            try { amiriQuran = Typeface.createFromAsset(getContext().getAssets(), "fonts/AmiriQuran.ttf"); }
+            catch (RuntimeException e) { amiriQuran = Typeface.DEFAULT; }
+        }
+        float f = QuranText.scale(Settings.of(getContext()).quranTextStep());
+        SpannableStringBuilder sb = new SpannableStringBuilder(arabic);
+        sb.setSpan(new TypefaceSpan(amiriQuran), 0, arabic.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sb.setSpan(new RelativeSizeSpan(1.6f * f), 0, arabic.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        if (!malay.isEmpty()) {
+            int from = sb.length() + 1;
+            sb.append('\n').append(malay);
+            sb.setSpan(new RelativeSizeSpan(0.9f * f), from, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        return sb;
+    }
+
     /** Text for the lyrics list: sized by the lyrics' own setting. */
     private TextView lyricText(float baseSp, boolean bold, int color) {
         TextView t = new TextView(getContext());
@@ -591,6 +635,9 @@ final class PanelView extends LinearLayout {
     private java.util.function.Consumer<Pin> onPlayPin;
     private android.animation.ObjectAnimator livePulse;
     private LinearLayout chipRow;
+    private TextView sizeMinus, sizePlus;   // the Quran's ayah text size, in the player card's top row
+    private int shownQuranStep = -1;
+    private static Typeface amiriQuran;
     private String chipPkg;
     private java.util.function.Consumer<String> onOpenPlayerApp;
     private final GestureGate gate = new GestureGate();   // a swipe that skipped, or a hold that pinned, is not also a tap
@@ -805,6 +852,10 @@ final class PanelView extends LinearLayout {
         appChip.setContentDescription("Open the player's own app");
         appChip.setVisibility(GONE);
         appChip.setOnClickListener(v -> { if (chipPkg != null && onOpenPlayerApp != null) onOpenPlayerApp.accept(chipPkg); });
+        sizeMinus = sizeButton("A−", "Smaller ayah text", -1);
+        sizePlus = sizeButton("A+", "Larger ayah text", 1);
+        chipRow.addView(sizeMinus);
+        chipRow.addView(sizePlus);
         chipRow.addView(appChip);
         nowBox.addView(chipRow, 0, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         nowBox.addView(songRow);
@@ -1489,6 +1540,8 @@ final class PanelView extends LinearLayout {
     /** Decides what fills the space under the controls: lyrics, the song large, or the prayer table when nothing plays. */
     private void bindLyricsArea() {
         boolean idle = now.pkg == null;
+        boolean ayahs = !idle && !now.lyricsLoading && now.lyrics != null && now.lyrics.sub != null;
+        if (sizeMinus != null) { sizeMinus.setVisibility(ayahs ? VISIBLE : GONE); sizePlus.setVisibility(ayahs ? VISIBLE : GONE); }
         updateStrip();
         boolean radio = !idle && ControlsPolicy.isRadio(now.pkg);
         radioMain.setVisibility(radio ? VISIBLE : GONE);
@@ -1529,7 +1582,7 @@ final class PanelView extends LinearLayout {
         }
         title.setVisibility(VISIBLE);
         artist.setVisibility(artist.getText().length() == 0 ? GONE : VISIBLE);
-        if (now.lyrics != shownLyrics) rebuildLines();
+        if (now.lyrics != shownLyrics || (now.lyrics.sub != null && shownQuranStep != Settings.of(getContext()).quranTextStep())) rebuildLines();
         int idx = now.lyrics.lastNonEmptyAtOrBefore(now.line);
         light(idx, idx < 0);
     }
@@ -1569,9 +1622,17 @@ final class PanelView extends LinearLayout {
         header.setText(now.title + (now.artist.isEmpty() ? "" : "\n" + now.artist));
         header.setPadding(0, dp(8), 0, dp(16));
         lyricList.addView(header);
-        for (String l : now.lyrics.lines) {
+        final List<String> subs = now.lyrics.sub;
+        shownQuranStep = Settings.of(getContext()).quranTextStep();
+        for (int i = 0; i < now.lyrics.lines.size(); i++) {
+            String l = now.lyrics.lines.get(i);
             TextView t = lyricText(PanelFit.lyricSp(shortPanel), false, PanelStyle.dim(dark));
-            t.setText(l.isEmpty() ? " " : l);
+            if (subs != null) {
+                t.setText(ayahText(l, i < subs.size() ? subs.get(i) : ""));
+                t.setGravity(Gravity.CENTER_HORIZONTAL);
+            } else {
+                t.setText(l.isEmpty() ? " " : l);
+            }
             t.setPadding(0, dp(PanelFit.lyricPadDp(shortPanel)), 0, dp(PanelFit.lyricPadDp(shortPanel)));
             lyricList.addView(t);
             lineViews.add(t);
