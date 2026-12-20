@@ -1408,6 +1408,7 @@ final class PanelView extends LinearLayout {
         placeControls(radio);
         placeChip(radio);
         songRow.setVisibility(radio ? GONE : VISIBLE);
+        chipRow.setVisibility(VISIBLE);   // the built-in radio hides it below; it must come back when something else (the Quran) plays next
         if (radio) {
             radioCover.setCover(now.cover);
             String[] words = RadioText.lines(now.station, now.title, now.artist);   // the station's name, then what it is playing
