@@ -71,4 +71,9 @@ public class OdoSyncRulesTest {
         assertFalse(OdoSyncRules.farFromEstimate(124_630, 129_000));  // 5% of a big odometer is allowed
         assertTrue(OdoSyncRules.farFromEstimate(14_917, 16_100));
     }
+    @Test public void defaultHelperIdsForTheTwoCars() {
+        assertEquals("input_number.tiggo_8_pro_black_odometer", OdoSyncRules.defaultEntity(HaRules.carName("tiggo_8_pro_black")));
+        assertEquals("input_number.myvi_g3_silver_odometer", OdoSyncRules.defaultEntity(HaRules.carName("Myvi G3 Silver")));
+        assertTrue(OdoSyncRules.validEntity(OdoSyncRules.defaultEntity("myvi_g3_silver")));
+    }
 }
