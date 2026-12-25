@@ -50,9 +50,14 @@ object Music {
         install(HttpTimeout) { requestTimeoutMillis = 30_000; connectTimeoutMillis = 15_000; socketTimeoutMillis = 20_000 }
         expectSuccess = false
     }
-    // warnings only, and without their details, which may name the account or the song
+    // the report gets warnings with the harmless details; the full lines go to the device's own log, for the emulator check
+    private val harmless = setOf("client", "profile", "exceptionType", "status", "category", "reason", "tokenUnavailable", "requestFailure", "failurePresent", "httpStatus")
     private val logger = InnerTubeLogger { e ->
-        if ((e.level == InnerTubeLogLevel.WARN || e.level == InnerTubeLogLevel.ERROR) && "http" !in e.message) Report.add("library: ${e.message.take(160)}")
+        if ("http" !in e.message) {
+            android.util.Log.d("YTMLib", "${e.level} ${e.tag}: ${e.message} ${e.details.filterValues { "http" !in it }}")
+            if (e.level == InnerTubeLogLevel.WARN || e.level == InnerTubeLogLevel.ERROR)
+                Report.add("library: ${e.message.take(160)} ${e.details.filterKeys { it in harmless }.values.joinToString(" ").take(120)}")
+        }
     }
     private val tube = InnerTube(http, logger = logger)
     private val configs = RemotePlayerConfigStore(http, PlayerConfigRepository.disabled(), logger)
