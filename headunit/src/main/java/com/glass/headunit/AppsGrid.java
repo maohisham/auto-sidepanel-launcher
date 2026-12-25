@@ -40,6 +40,8 @@ final class AppsGrid extends LinearLayout {
     private boolean searching;
     private final LinearLayout recentRow;
     private int recentCols;
+    private String query = "";
+    private java.util.Set<String> pinned = new java.util.HashSet<>();
 
     /** One shortcut tile: the map app or Android Auto. */
     static final class Shortcut {
@@ -81,7 +83,8 @@ final class AppsGrid extends LinearLayout {
 
         all = MapApps.order(MapAppRepo.installed(ctx));
         all.sort((a, b) -> a[1].compareToIgnoreCase(b[1]));
-        shown.addAll(all);
+        pinned = PinnedApps.all(ctx);
+        shown.addAll(PinnedApps.pinnedFirst(all, pinned));
 
         LinearLayout head = new LinearLayout(ctx);
         head.setOrientation(HORIZONTAL);
@@ -148,12 +151,10 @@ final class AppsGrid extends LinearLayout {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
             @Override public void afterTextChanged(Editable s) {
+                query = s.toString();
                 searching = s.length() > 0;
                 showRecent();
-                shown.clear();
-                shown.addAll(AppFilter.filter(all, s.toString()));
-                empty.setVisibility(shown.isEmpty() ? VISIBLE : GONE);
-                adapter.notifyDataSetChanged();
+                refreshShown();
             }
         });
     }
@@ -164,12 +165,28 @@ final class AppsGrid extends LinearLayout {
         if (cols != recentCols) { recentCols = cols; rebuildRecent(); }
     }
 
+    private void refreshShown() {
+        shown.clear();
+        shown.addAll(PinnedApps.pinnedFirst(AppFilter.filter(all, query), pinned));
+        empty.setVisibility(shown.isEmpty() ? VISIBLE : GONE);
+        adapter.notifyDataSetChanged();
+    }
+
+    private void togglePin(String[] app) {
+        boolean now = PinnedApps.toggle(ctx, app[0]);
+        pinned = PinnedApps.all(ctx);
+        refreshShown();
+        rebuildRecent();
+        android.widget.Toast.makeText(ctx, (now ? "Pinned " : "Unpinned ") + app[1], android.widget.Toast.LENGTH_SHORT).show();
+    }
+
     private void rebuildRecent() {
         recentRow.removeAllViews();
         List<String> pkgs = new ArrayList<>();
         for (String[] a : all) pkgs.add(a[0]);
         Map<String, String[]> byPkg = new HashMap<>();
         for (String[] a : all) byPkg.put(a[0], a);
+        pkgs.removeAll(pinned); // pinned apps lead the grid, so the frequent row does not repeat them
         for (String pkg : FrequentApps.top(ctx, pkgs, recentCols)) {
             recentRow.addView(cell(byPkg.get(pkg)), new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
         }
@@ -190,10 +207,11 @@ final class AppsGrid extends LinearLayout {
         c.setClickable(true);
         c.setContentDescription(app[1]);
         c.setOnClickListener(v -> open(app));
+        c.setOnLongClickListener(v -> { togglePin(app); return true; });
         android.widget.ImageView icon = new android.widget.ImageView(ctx);
         icon.setImageDrawable(iconOf(app[0]));
         c.addView(icon, new LayoutParams(Glass.dp(ctx, 48), Glass.dp(ctx, 48)));
-        TextView t = label(app[1], 12, false, PanelStyle.fg(dark));
+        TextView t = label((pinned.contains(app[0]) ? "\u2605 " : "") + app[1], 12, false, PanelStyle.fg(dark));
         t.setGravity(Gravity.CENTER);
         t.setMaxLines(2);
         t.setEllipsize(TextUtils.TruncateAt.END);
