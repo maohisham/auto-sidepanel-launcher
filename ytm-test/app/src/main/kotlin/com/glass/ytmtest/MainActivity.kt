@@ -13,6 +13,7 @@ import android.os.Bundle
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -42,6 +43,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var song: TextView
     private lateinit var log: TextView
+    private lateinit var premiumBox: CheckBox
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -55,6 +57,11 @@ class MainActivity : Activity() {
             button("2. My playlists") { playlists() },
             button("Search") { search() },
         ))
+        root.addView(CheckBox(this).apply {
+            text = "This account has YouTube Premium"; textSize = 18f; isChecked = Music.premium
+            setOnCheckedChangeListener { _, on -> Music.premium = on }
+            premiumBox = this
+        })
         root.addView(song)
         root.addView(row(
             button("Previous") { player?.seekToPreviousMediaItem() },
@@ -68,7 +75,7 @@ class MainActivity : Activity() {
                 say("Report copied")
             },
             button("Share report") { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Report.text()), "Share report")) },
-            button("Sign out") { player?.run { stop(); clearMediaItems() }; Music.signOut { status.text = "Not signed in" } },
+            button("Sign out") { player?.run { stop(); clearMediaItems() }; Music.signOut { status.text = "Not signed in"; premiumBox.isChecked = false } },
         ))
         setContentView(root)
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2)

@@ -73,6 +73,11 @@ object Music {
     private val streams = ConcurrentHashMap<String, ExtractedStream>()
     private val refused = ConcurrentHashMap<String, Set<String>>()
 
+    /** The person says this account pays for Premium: the library then asks YouTube as that account first. */
+    var premium: Boolean
+        get() = prefs.getBoolean("premium", false)
+        set(on) { prefs.edit().putBoolean("premium", on).apply(); streams.clear(); refused.clear(); Report.add("premium: ${if (on) "on" else "off"}") }
+
     fun open(ctx: Context) {
         prefs = ctx.getSharedPreferences("identity", Context.MODE_PRIVATE)
         tube.locale = YouTubeLocale(gl = "MY", hl = "en")
@@ -137,7 +142,7 @@ object Music {
         val found = try {
             extractor.extract(
                 videoId = videoId,
-                hints = ContentHints().withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true),
+                hints = ContentHints().withPremium(premium).withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true),
                 excludedClients = refused[videoId].orEmpty(),
                 audioQuality = AudioQuality.AUTO,
                 clientPlaybackNonce = generateClientPlaybackNonce(),
