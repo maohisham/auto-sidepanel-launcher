@@ -459,3 +459,13 @@ The unit's own score therefore reaches Home Assistant every minute during a driv
 | `test` | The Settings test button | none |
 
 All of these go only to the address you enter on the unit, and only while **Send to Home Assistant** is on.
+
+## Odometer sync (both ways)
+
+Set the car's real odometer from your phone, and see the unit's estimate in Home Assistant.
+
+1. In Home Assistant, **Settings → Devices & services → Helpers → Create helper → Number**. Name it for example `Car odometer` (so the id is `input_number.car_odometer`), minimum 0, maximum 999999, step 1, display mode box.
+2. Create a long-lived access token: your profile → **Security** → **Long-lived access tokens**. It can do anything your account can, so it stays only on the unit; revoke it there if the unit is lost.
+3. On the unit: Settings → **Home Assistant** → **Odometer sync (both ways)**. Paste the token, the helper's id, press **Save and sync now**, and turn the switch on.
+
+The unit reads the helper after each drive, every 10 minutes while parked, and when you save a reading. A number you set in Home Assistant counts as one real reading (the km driven since you set it are kept). Otherwise the unit writes its own estimate to the helper. Nothing is synced while a drive is under way.

@@ -30,6 +30,7 @@ final class Mileage {
         long enteredAt;
         double gpsKmSince;
         double factor = 1.0;
+        int syncKm = -1;       // the number last written to or taken from Home Assistant, -1 for none
         double skipKm;         // GPS km of the drive under way that a reading already covered (typed during the drive)
         long skipTripStart;    // which drive that was (its start), 0 for none
         double calOdoKm, calGpsKm;   // every accepted pair of readings added up: factor = calOdoKm / calGpsKm
@@ -44,7 +45,7 @@ final class Mileage {
             JSONObject o = new JSONObject();
             try {
                 o.put("enteredKm", enteredKm).put("enteredAt", enteredAt).put("gpsKmSince", gpsKmSince).put("factor", factor)
-                        .put("skipKm", skipKm).put("skipTripStart", skipTripStart).put("calOdoKm", calOdoKm).put("calGpsKm", calGpsKm)
+                        .put("syncKm", syncKm).put("skipKm", skipKm).put("skipTripStart", skipTripStart).put("calOdoKm", calOdoKm).put("calGpsKm", calGpsKm)
                         .put("lastServiceKm", lastServiceKm).put("nextServiceKm", nextServiceKm).put("sentLevels", sentLevels);
                 if (lastServiceDate != null) o.put("lastServiceDate", lastServiceDate);
                 if (nextServiceDate != null) o.put("nextServiceDate", nextServiceDate);
@@ -61,6 +62,7 @@ final class Mileage {
                 st.enteredKm = o.optInt("enteredKm"); st.enteredAt = o.optLong("enteredAt"); st.gpsKmSince = o.optDouble("gpsKmSince", 0);
                 st.factor = o.optDouble("factor", 1.0); st.lastServiceKm = o.optInt("lastServiceKm", -1); st.nextServiceKm = o.optInt("nextServiceKm", -1);
                 st.sentLevels = o.optString("sentLevels", "");
+                st.syncKm = o.optInt("syncKm", -1);
                 st.skipKm = o.optDouble("skipKm", 0); st.skipTripStart = o.optLong("skipTripStart");
                 st.calOdoKm = o.optDouble("calOdoKm", 0); st.calGpsKm = o.optDouble("calGpsKm", 0);
                 if (st.calGpsKm <= 0 && st.factor != 1.0) { st.calGpsKm = LEGACY_FACTOR_KM; st.calOdoKm = LEGACY_FACTOR_KM * st.factor; }
@@ -103,7 +105,15 @@ final class Mileage {
      * remembered (tripStart, liveKm) so that only the km after the reading are added when the drive ends.
      */
     static void enterOdometer(State s, int km, long now, long tripStart, double liveKm) {
-        double since = s.gpsKmSince + liveNet(s, tripStart, liveKm);
+        learn(s, km, s.gpsKmSince + liveNet(s, tripStart, liveKm));
+        s.enteredKm = km;
+        s.enteredAt = now;
+        s.gpsKmSince = 0;
+        s.skipKm = tripStart != 0 ? Math.max(0, liveKm) : 0;
+        s.skipTripStart = tripStart;
+    }
+
+    private static void learn(State s, int km, double since) {
         if (s.enteredAt > 0 && since >= MIN_KM_FOR_FACTOR) {
             double odo = km - s.enteredKm, f = odo / since;
             if (f >= FACTOR_MIN && f <= FACTOR_MAX) {
@@ -111,11 +121,21 @@ final class Mileage {
                 s.factor = s.calOdoKm / s.calGpsKm;
             }
         }
+    }
+
+    /**
+     * A reading that was set somewhere else (Home Assistant) and reaches the unit later. gpsAfter is the GPS km driven
+     * since it was set: they are already in gpsKmSince, so they stay as the km after the reading, and the learning
+     * only sees the km before it. Call with no drive open.
+     */
+    static void enterReadingAt(State s, int km, long now, double gpsAfter) {
+        double after = Math.max(0, Math.min(gpsAfter, s.gpsKmSince));
+        learn(s, km, s.gpsKmSince - after);
         s.enteredKm = km;
         s.enteredAt = now;
-        s.gpsKmSince = 0;
-        s.skipKm = tripStart != 0 ? Math.max(0, liveKm) : 0;
-        s.skipTripStart = tripStart;
+        s.gpsKmSince = after;
+        s.skipKm = 0;
+        s.skipTripStart = 0;
     }
 
     /** A drive ended with gpsKm in all; the part a reading already covered is not added again. */

@@ -296,6 +296,21 @@ final class Settings {
     String haError() { return sp.getString("haError", ""); }
     void setHaError(String e) { sp.edit().putString("haError", e == null ? "" : e).apply(); }
 
+    /** Keep the odometer in step with a Home Assistant number helper, both ways (see OdoSync). Off by default. */
+    boolean odoSyncOn() { return sp.getBoolean("odoSyncOn", false); }
+    void setOdoSyncOn(boolean v) { sp.edit().putBoolean("odoSyncOn", v).apply(); }
+
+    /** A Home Assistant long-lived access token, or empty. Only ever sent to the webhook address's own host. */
+    String haToken() { return sp.getString("haToken", ""); }
+    void setHaToken(String v) { sp.edit().putString("haToken", v == null ? "" : v.trim()).apply(); }
+
+    /** The number helper holding the odometer; empty means input_number.<car>_odometer. */
+    String odoEntity() { String v = sp.getString("odoEntity", ""); return v.isEmpty() ? OdoSyncRules.defaultEntity(haCarName()) : v; }
+    void setOdoEntity(String v) { sp.edit().putString("odoEntity", v == null ? "" : v.trim().toLowerCase(java.util.Locale.US)).apply(); }
+
+    String odoSyncNote() { return sp.getString("odoSyncNote", ""); }
+    void setOdoSyncNote(String v) { sp.edit().putString("odoSyncNote", v == null ? "" : v).apply(); }
+
     /** The odometer, service and road tax details entered on the unit (see Mileage). */
     Mileage.State mileageState() { return Mileage.State.fromJson(sp.getString("mileage", "")); }
     void setMileageState(Mileage.State m) { sp.edit().putString("mileage", m.toJson()).apply(); }

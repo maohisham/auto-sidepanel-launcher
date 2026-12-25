@@ -36,4 +36,13 @@ final class HaRules {
         String s = raw.trim().toLowerCase(java.util.Locale.US).replaceAll("[^a-z0-9_]+", "_").replaceAll("_+", "_").replaceAll("^_|_$", "");
         return s.isEmpty() ? "car" : s;
     }
+
+    /** The Home Assistant address itself ("https://host" with its port), taken from the webhook address; null when it isn't valid. */
+    static String baseOf(String webhookUrl) {
+        if (!validUrl(webhookUrl)) return null;
+        String rest = webhookUrl.substring("https://".length());
+        int cut = rest.length();
+        for (char c : new char[]{'/', '?', '#'}) { int i = rest.indexOf(c); if (i >= 0 && i < cut) cut = i; }
+        return "https://" + rest.substring(0, cut);
+    }
 }
