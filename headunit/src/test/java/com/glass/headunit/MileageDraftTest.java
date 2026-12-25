@@ -34,7 +34,7 @@ public class MileageDraftTest {
         assertTrue(MileageDraft.apply(d, s, NOW));
         assertEquals(80_600, s.enteredKm);
         assertEquals(0, s.gpsKmSince, 1e-9);
-        assertEquals(1.1, s.factor, 1e-9);   // 600 km on the dashboard for 500 by GPS, clamped
+        assertEquals(1.0, s.factor, 1e-9);   // 600 km on the dashboard for 500 by GPS is too far off to learn from
     }
 
     @Test public void noOdometerYetShowsEmpty() {
@@ -108,5 +108,22 @@ public class MileageDraftTest {
         assertEquals(80_450, s.lastServiceKm);
         assertEquals(90_450, s.nextServiceKm);
         assertEquals("", s.sentLevels);
+    }
+    @Test public void nudgeAddsToTheFieldAndStaysAboveZero() {
+        assertEquals("15917", MileageDraft.nudged("14917", 1000));
+        assertEquals("14916", MileageDraft.nudged("14917", -1));
+        assertEquals("0", MileageDraft.nudged("50", -1000));
+        assertEquals("100", MileageDraft.nudged("", 100));
+        assertEquals("15017", MileageDraft.nudged("14,917", 100));
+    }
+    @Test public void savingDuringADriveCoversItsKmSoFar() {
+        Mileage.State s = state();
+        MileageDraft d = MileageDraft.of(s, Mileage.odometer(s));
+        d.odometerText = String.valueOf(Mileage.odometer(s) + 50);
+        long trip = NOW - 1000;
+        assertTrue(MileageDraft.apply(d, s, NOW, trip, 30));
+        assertEquals(30.0, s.skipKm, 1e-9);
+        Mileage.addDrive(s, trip, 45);
+        assertEquals(s.enteredKm + 15 * s.factor, Mileage.odometer(s), 1.0);
     }
 }

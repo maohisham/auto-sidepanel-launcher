@@ -767,7 +767,12 @@ final class SettingsPages {
         final Runnable changed = () -> saved.setText(d.differs(s.mileageState()) ? "Not saved yet" : "");
 
         f.addView(w.title("Odometer now"));
-        f.addView(draftField(d.odometerText, "84312", t -> d.odometerText = t, changed));
+        final EditText odo = draftField(d.odometerText, "84312", t -> d.odometerText = t, changed);
+        f.addView(odo);
+        // the estimate is close, so tap the difference instead of typing the whole number; it all stays one draft until Save
+        java.util.function.IntConsumer nudge = step -> odo.setText(MileageDraft.nudged(odo.getText().toString(), step));
+        f.addView(w.nudgeRow(new int[]{-1000, -100, -10, -1}, nudge));
+        f.addView(w.nudgeRow(new int[]{1, 10, 100, 1000}, nudge));
         f.addView(w.note(m.enteredAt > 0 ? String.format(java.util.Locale.US, "≈ %,d km (estimated from the GPS since your last reading)", st.odometerKm)
                 : "Enter the reading from the car's dashboard. The panel keeps it up to date from then on."));
 
@@ -788,7 +793,9 @@ final class SettingsPages {
 
         f.addView(w.bigButton("Save mileage and service", () -> {
             Mileage.State x = s.mileageState();
-            if (!MileageDraft.apply(d, x, System.currentTimeMillis())) { saved.setText("Nothing to save."); return; }
+            long nowMs = System.currentTimeMillis();
+            double[] live = CarStatus.liveTrip(nowMs);
+            if (!MileageDraft.apply(d, x, nowMs, (long) live[0], live[1])) { saved.setText("Nothing to save."); return; }
             s.setMileageState(x);
             a.mileageDraft = null;
             a.mileageSaved = true;
@@ -800,7 +807,9 @@ final class SettingsPages {
 
         f.addView(w.bigButton("Service done today", () -> {
             Mileage.State x = s.mileageState();
-            MileageDraft.serviceDone(d, x, System.currentTimeMillis(), java.util.TimeZone.getDefault());
+            long nowMs = System.currentTimeMillis();
+            double[] live = CarStatus.liveTrip(nowMs);
+            MileageDraft.serviceDone(d, x, nowMs, java.util.TimeZone.getDefault(), (long) live[0], live[1]);
             s.setMileageState(x);
             a.mileageDraft = null;
             a.mileageSaved = true;

@@ -10,14 +10,23 @@ final class CarStatus {
     private CarStatus() { }
 
     static Mileage.Status status(Context c) {
-        return Mileage.status(Settings.of(c).mileageState(), DriveLog.all(c), System.currentTimeMillis(), TimeZone.getDefault());
+        long now = System.currentTimeMillis();
+        Mileage.State m = Settings.of(c).mileageState();
+        double[] live = liveTrip(now);   // the drive under way counts too, not only after it ends
+        return Mileage.status(m, DriveLog.all(c), now, TimeZone.getDefault(), Mileage.liveNet(m, (long) live[0], live[1]));
+    }
+
+    /** The drive under way as {start ms, km so far}, or zeros when there is none. */
+    static double[] liveTrip(long now) {
+        EcoScore trip = DriveTrip.trip();
+        return trip.isTripActive() ? new double[]{trip.tripStartMs(), trip.calculate(now).distanceKm} : new double[]{0, 0};
     }
 
     /** A drive ended: its distance goes into the odometer estimate (once an odometer reading was entered). */
     static void afterDrive(Context c, DriveStats.Drive d) {
         Settings s = Settings.of(c);
         Mileage.State m = s.mileageState();
-        if (m.enteredAt > 0 && d != null) { Mileage.addDrive(m, d.km); s.setMileageState(m); }
+        if (m.enteredAt > 0 && d != null) { Mileage.addDrive(m, d.start, d.km); s.setMileageState(m); }
     }
 
     /** Sends the status, and a km reminder when one is due (each only once per service). */
