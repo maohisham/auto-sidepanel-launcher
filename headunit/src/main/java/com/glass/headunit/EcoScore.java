@@ -8,9 +8,13 @@ import java.util.Locale;
  * A fuel-efficiency driving score from 0 to 100, from GPS speed. Ported from the glass-auto-launcher project's
  * EcoScoreManager, with the clock passed in so it can be tested.
  *
- * Weights: 35% time in the best speed zone (60 to 90 km/h, or the chosen car's own band), 25% smooth speed, 20% average
- * speed near 70 km/h (or, with a car chosen, estimated fuel use against the car's baseline), 15% idle time, 5% staying
- * under 130 km/h. A trip starts when the speed first reaches 5 km/h.
+ * Weights: 35% time in the best speed zone (60 to 90 km/h, or the chosen car's own band), 25% smooth driving, 20% average
+ * speed inside that band (or, with a car chosen, estimated fuel use against the car's baseline), 15% idle time, 5% staying
+ * under 130 km/h.
+ *
+ * Fairness: the score judges the driver, not the traffic. Time spent standing still is left out of the speed zone, smoothness
+ * is measured from how hard the car accelerates and brakes (not from how much the speed varies, which punished every red
+ * light), and a few stops' worth of idling (up to IDLE_FREE_PCT of the trip) costs nothing. A trip starts when the speed first reaches 5 km/h.
  */
 final class EcoScore {
 
@@ -18,6 +22,9 @@ final class EcoScore {
     private static final long IDLE_MIN_MS = 15_000L;         // a stop must last this long to count as idling
     private static final float TRIP_START_MIN_KMH = 5f;
     private static final int MAX_SAMPLES = 36_000;           // 10 hours at one a second
+    private static final float IDLE_FREE_PCT = 10f;       // idling up to this share of the trip is traffic lights, not a habit
+    private static final float HARSH_KMH_PER_S = 7f;      // about 2 m/s²: braking or pulling away harder than this is harsh
+    private static final long MAX_ACCEL_GAP_MS = 5_000L;  // a longer gap between readings says nothing about acceleration
     static final long PARKED_GAP_MS = 10 * 60_000L;          // no reading this long after standing still: the car was parked, a new trip
     static final long ANY_GAP_MS = 60 * 60_000L;             // no reading this long at all: a new trip whatever the last speed
 
@@ -34,6 +41,8 @@ final class EcoScore {
     }
 
     private final List<Float> samples = new ArrayList<>(3600);
+    private float accelSum;          // sum of |km/h per second| over moving intervals
+    private int accelN, harshN;      // moving intervals counted, and how many were harsh
     private float maxSpeed, distanceKm, lastSpeedKmh;
     private long lastSampleMs;
     private boolean isIdle, tripActive;
@@ -60,6 +69,13 @@ final class EcoScore {
         }
         if (!tripActive) return;
 
+        if (!samples.isEmpty() && nowMs > lastSampleMs && nowMs - lastSampleMs <= MAX_ACCEL_GAP_MS
+                && (speedKmh >= IDLE_THRESHOLD_KMH || lastSpeedKmh >= IDLE_THRESHOLD_KMH)) {
+            float a = Math.abs(speedKmh - lastSpeedKmh) / ((nowMs - lastSampleMs) / 1000f);
+            accelSum += a;
+            accelN++;
+            if (a > HARSH_KMH_PER_S) harshN++;
+        }
         if (lastSampleMs > 0) {
             float dtHours = (nowMs - lastSampleMs) / 3_600_000f;
             distanceKm += ((lastSpeedKmh + speedKmh) / 2f) * dtHours;   // trapezoid
@@ -94,13 +110,16 @@ final class EcoScore {
 
         float zoneSum = 0;
         float lo = car != null ? car.bandLow : 60f, hi = car != null ? car.bandHigh : 90f;
-        for (float v : samples) zoneSum += zonePoints(v, lo, hi);
-        s.zoneScore = zoneSum / samples.size();
+        int moving = 0;
+        for (float v : samples) if (v >= IDLE_THRESHOLD_KMH) { zoneSum += zonePoints(v, lo, hi); moving++; }   // standing still is judged by the idle part
+        s.zoneScore = moving > 0 ? zoneSum / moving : 0f;
 
-        float mean = s.avgSpeedKmh, varSum = 0;
-        for (float v : samples) varSum += (v - mean) * (v - mean);
-        float stdDev = (float) Math.sqrt(varSum / samples.size());
-        s.smoothScore = Math.max(0, 100 - stdDev * 3f);
+        if (accelN > 0) {
+            float meanAccel = accelSum / accelN, harshPct = harshN * 100f / accelN;
+            s.smoothScore = clamp100(100 - meanAccel * 12f - harshPct * 2f);
+        } else {
+            s.smoothScore = 100f;   // nothing to judge yet
+        }
 
         if (car != null) {
             s.hasCar = true;
@@ -110,9 +129,9 @@ final class EcoScore {
             s.estLPer100 = distanceKm > 0.2f ? s.estFuelL / distanceKm * 100f : 0f;
             s.effScore = s.estLPer100 > 0 ? Calibration.fuelScore(s.estLPer100, s.baselineLPer100) : 100f;   // too short to judge yet
         } else {
-            s.effScore = Math.max(0, 100 - Math.abs(s.avgSpeedKmh - 70f) * 1.5f);
+            s.effScore = Math.max(0, 100 - bandDistance(s.avgSpeedKmh, lo, hi) * 1.5f);
         }
-        s.idleScore = Math.max(0, 100 - s.idlePct * 2.5f);
+        s.idleScore = Math.max(0, 100 - Math.max(0, s.idlePct - IDLE_FREE_PCT) * 2.5f);
         s.bonusScore = maxSpeed < 130 ? 100 : Math.max(0, 100 - (maxSpeed - 130) * 2f);
 
         float total = s.zoneScore * 0.35f + s.smoothScore * 0.25f + s.effScore * 0.20f + s.idleScore * 0.15f + s.bonusScore * 0.05f;
@@ -123,6 +142,7 @@ final class EcoScore {
 
     void reset() {
         samples.clear();
+        accelSum = 0; accelN = 0; harshN = 0;
         maxSpeed = 0; distanceKm = 0; lastSpeedKmh = 0; lastSampleMs = 0; rawFuelL = 0;
         isIdle = false; idleStartMs = 0; totalIdleMs = 0;
         tripActive = false; tripStartMs = 0;
@@ -139,6 +159,11 @@ final class EcoScore {
         long gap = nowMs - lastSampleMs;
         return gap >= ANY_GAP_MS || (gap >= PARKED_GAP_MS && lastSpeedKmh < IDLE_THRESHOLD_KMH);
     }
+
+    private static float clamp100(float v) { return Math.max(0f, Math.min(100f, v)); }
+
+    /** How far a speed is outside the best band, 0 inside it. */
+    private static float bandDistance(float v, float lo, float hi) { return v < lo ? lo - v : v > hi ? v - hi : 0f; }
 
     /** 100 inside the best band, then 70, 40 and 10 as it gets further (20 and 40 km/h either side). */
     private static float zonePoints(float speed, float lo, float hi) {

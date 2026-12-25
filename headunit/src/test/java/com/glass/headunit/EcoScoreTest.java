@@ -210,4 +210,59 @@ public class EcoScoreTest {
         String tip = EcoScore.tip(e.calculate(T0 + 600_000L));
         assertTrue(tip, tip.startsWith("Fuel use is"));
     }
+
+    // ---- fairness ----
+
+    /** One drive through town: pull away to 50 over 15 s, cruise, brake over 10 s, wait at a light. */
+    private static float townScore(boolean legit) {
+        EcoScore e = new EcoScore();
+        int t = 0;
+        for (int lap = 0; lap < 12; lap++) {
+            for (int i = 1; i <= 15; i++) e.onSpeed(50f * i / 15f, T0 + (t++) * 1000L);
+            for (int i = 0; i < 60; i++) e.onSpeed(50f, T0 + (t++) * 1000L);
+            for (int i = 1; i <= 10; i++) e.onSpeed(50f * (10 - i) / 10f, T0 + (t++) * 1000L);
+            for (int i = 0; i < 25; i++) e.onSpeed(0f, T0 + (t++) * 1000L);   // red light
+        }
+        return e.calculate(T0 + t * 1000L).smoothScore;
+    }
+
+    @Test
+    public void gentleTownDrivingWithRedLightsIsStillSmooth() {
+        assertTrue("smooth " + townScore(true), townScore(true) >= 80f);
+    }
+
+    @Test
+    public void harshBrakingIsPunishedEvenAtTheSameAverageSpeed() {
+        EcoScore gentle = new EcoScore(), harsh = new EcoScore();
+        for (int i = 0; i < 20; i++) {
+            gentle.onSpeed(i < 10 ? 60f - i * 3f : 30f + (i - 10) * 3f, T0 + i * 1000L);
+            harsh.onSpeed(i % 4 < 2 ? 80f : 20f, T0 + i * 1000L);
+        }
+        assertTrue(gentle.calculate(T0 + 20_000L).smoothScore > harsh.calculate(T0 + 20_000L).smoothScore + 40f);
+    }
+
+    @Test
+    public void standingAtLightsDoesNotLowerTheSpeedZoneScore() {
+        EcoScore e = new EcoScore();
+        drive(e, 70f, 0, 60);
+        drive(e, 0f, 60, 8);
+        drive(e, 70f, 68, 60);
+        assertEquals(100f, e.calculate(T0 + 130_000L).zoneScore, 0.5f);
+    }
+
+    @Test
+    public void aFewRedLightsCostNoIdlePoints() {
+        EcoScore e = new EcoScore();
+        drive(e, 60f, 0, 300);
+        drive(e, 0f, 300, 30);     // ~9% of the trip
+        drive(e, 60f, 330, 0);
+        assertEquals(100f, e.calculate(T0 + 330_000L).idleScore, 0.5f);
+    }
+
+    @Test
+    public void aSteadyNinetyIsNotMarkedDownForNotBeingSeventy() {
+        EcoScore e = new EcoScore();
+        drive(e, 88f, 0, 600);
+        assertEquals(100f, e.calculate(T0 + 600_000L).effScore, 0.5f);
+    }
 }
