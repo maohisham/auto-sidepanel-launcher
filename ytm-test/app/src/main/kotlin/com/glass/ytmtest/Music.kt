@@ -19,6 +19,7 @@ import com.metrolist.innertubex.extraction.generateClientPlaybackNonce
 import com.metrolist.innertubex.models.YouTubeClient
 import com.metrolist.innertubex.models.YouTubeLocale
 import com.metrolist.innertubex.models.response.AccountMenuResponse
+import com.metrolist.innertubex.models.response.PlayerResponse
 import com.metrolist.innertubex.pages.PlaylistItem
 import com.metrolist.innertubex.pages.SearchFilter
 import com.metrolist.innertubex.pages.SongItem
@@ -133,13 +134,19 @@ object Music {
     suspend fun stream(videoId: String): ExtractedStream {
         streams[videoId]?.let { s -> if (s.expiresAt?.let { it > Clock.System.now() + 5.minutes } != false) return s }
         val start = SystemClock.elapsedRealtime()
-        val found = extractor.extract(
-            videoId = videoId,
-            hints = ContentHints().withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true),
-            excludedClients = refused[videoId].orEmpty(),
-            audioQuality = AudioQuality.AUTO,
-            clientPlaybackNonce = generateClientPlaybackNonce(),
-        ) ?: throw IOException("YouTube gave no playable stream")
+        val found = try {
+            extractor.extract(
+                videoId = videoId,
+                hints = ContentHints().withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true),
+                excludedClients = refused[videoId].orEmpty(),
+                audioQuality = AudioQuality.AUTO,
+                clientPlaybackNonce = generateClientPlaybackNonce(),
+            ) ?: throw IOException("YouTube gave no playable stream")
+        } catch (e: IllegalStateException) {   // InnerTubeX's StreamResolveException, and coroutine cancellation
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            Report.add("stream: YouTube says: ${whyNot(videoId)}")
+            throw e
+        }
         if (found.sabrBootstrap != null) throw IOException("YouTube offered only a stream type this test cannot play")
         val withLogin = YouTubeClientInfo.usesLogin(found.profileId)
         Report.add("stream: found in ${SystemClock.elapsedRealtime() - start} ms via ${found.profileId}" +
@@ -147,6 +154,12 @@ object Music {
         streams[videoId] = found
         return found
     }
+
+    /** YouTube's own words for turning a song down, such as "Sign in to confirm you're not a bot". */
+    private suspend fun whyNot(videoId: String): String = try {
+        val answer = json.decodeFromString<PlayerResponse>(tube.player(YouTubeClient.VISIONOS_0_1, videoId).bodyAsText())
+        "${answer.playabilityStatus.status}, ${answer.playabilityStatus.reason ?: "no reason given"}"
+    } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { e.brief() }
 
     /** YouTube turned this link down: forget it and do not ask the same way again for this song. */
     fun refuse(stream: ExtractedStream) {
