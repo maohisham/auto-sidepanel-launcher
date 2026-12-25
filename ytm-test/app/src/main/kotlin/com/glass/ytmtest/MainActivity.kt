@@ -79,6 +79,10 @@ class MainActivity : Activity() {
             player = runCatching { c.get() }.onFailure { Report.add("FAILED: the player did not start, ${it.brief()}") }.getOrNull()
             player?.addListener(object : Player.Listener { override fun onEvents(p: Player, e: Player.Events) = showSong(p) })
             player?.let(::showSong)
+            // for the emulator check in CI: adb shell am start -n com.glass.ytmtest/.MainActivity --es search "..."
+            intent.getStringExtra("search")?.let { q ->
+                work("search", "Searching…") { play(withContext(Dispatchers.IO) { Music.search(q) }.also { Report.add("search: ${it.size} songs") }, 0) }
+            }
         }, mainExecutor)
         checkAccount()
     }

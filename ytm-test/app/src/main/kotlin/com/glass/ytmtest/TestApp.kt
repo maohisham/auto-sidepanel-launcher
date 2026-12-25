@@ -3,6 +3,7 @@ package com.glass.ytmtest
 import android.app.Application
 import android.content.Context
 import android.os.Build
+import android.util.Log
 import android.webkit.WebView
 import java.io.File
 import java.text.SimpleDateFormat
@@ -38,6 +39,7 @@ object Report {
             while (lines.size > MAX_LINES) lines.removeFirst()
             runCatching { file.writeText(lines.joinToString("\n")) }
         }
+        Log.i("YTMTest", text)
         onChange?.invoke()
     }
 
