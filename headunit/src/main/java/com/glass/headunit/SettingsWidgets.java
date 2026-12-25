@@ -125,6 +125,23 @@ final class SettingsWidgets {
         return l;
     }
 
+    /** A row of small buttons, each labelled with its step ("−100", "+10") and calling onStep with it. */
+    View nudgeRow(int[] steps, java.util.function.IntConsumer onStep) {
+        LinearLayout bar = new LinearLayout(c);
+        bar.setPadding(0, dp(4), 0, dp(4));
+        for (int step : steps) {
+            String label = (step < 0 ? "−" : "+") + Math.abs(step);
+            Button b = Glass.textButton(c, label, dark, () -> onStep.accept(step));
+            b.setTextSize(16f);
+            b.setPadding(0, 0, 0, 0);
+            b.setContentDescription(Math.abs(step) + (step < 0 ? " less" : " more"));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(52), 1f);
+            lp.setMargins(dp(3), 0, dp(3), 0);
+            bar.addView(b, lp);
+        }
+        return bar;
+    }
+
     private Button squareButton(String label, String description) {
         Button b = Glass.textButton(c, label, dark, () -> { });
         b.setTextSize(24f);

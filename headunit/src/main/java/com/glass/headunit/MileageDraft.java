@@ -31,6 +31,12 @@ final class MileageDraft {
         try { return Integer.parseInt(text.replace(",", "").replace(" ", "").trim()); } catch (Exception e) { return null; }
     }
 
+    /** The odometer field after a nudge button: the number plus delta (never below 0); an empty or unreadable field starts from 0. */
+    static String nudged(String text, int delta) {
+        Integer n = number(text);
+        return String.valueOf(Math.max(0, (n == null ? 0 : n) + delta));
+    }
+
     private static int kmOrUnset(String text) { Integer n = number(text); return n == null ? -1 : n; }
 
     private Integer newReading() {
