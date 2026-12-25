@@ -1,5 +1,5 @@
 buildscript {
-    repositories { google(); mavenCentral() }
+    repositories { google(); maven("https://maven-central.storage-download.googleapis.com/maven2/"); mavenCentral() }
     // the D8 inside AGP 8.10.1 cannot read the metadata of the newer Kotlin that InnerTubeX is built with
     dependencies { classpath("com.android.tools:r8:8.13.23") }
 }
