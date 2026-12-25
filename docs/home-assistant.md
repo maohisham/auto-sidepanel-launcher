@@ -464,7 +464,7 @@ All of these go only to the address you enter on the unit, and only while **Send
 
 Set the car's real odometer from your phone, and see the unit's estimate in Home Assistant.
 
-**Each car needs its own helper.** Two cars sharing one helper would take each other's number as a real reading. By default a unit uses `input_number.<car name>_odometer`, where the car name is the one under Settings → Home Assistant → Car name (for example `input_number.tiggo_8_pro_black_odometer` and `input_number.myvi_odometer`), so if you name the helpers like that nothing needs typing on the unit.
+**Each car needs its own helper.** Two cars sharing one helper would take each other's number as a real reading. By default a unit uses `input_number.<car name>_odometer`, where the car name is the one under Settings → Home Assistant → Car name (for example `input_number.tiggo_8_pro_black_odometer` and `input_number.myvi_g3_silver_odometer`), so if you name the helpers like that nothing needs typing on the unit.
 
 1. In Home Assistant, **Settings → Devices & services → Helpers → Create helper → Number**, once per car. Minimum 0, maximum 999999, step 1, unit km, display mode box. The entity id comes from the name: name it `<car name> odometer`.
 2. Create a long-lived access token: your profile → **Security** → **Long-lived access tokens**. It can do anything your account can, so it stays only on the unit; revoke it there if a unit is lost. The same token can be pasted into both units, or make one each.
