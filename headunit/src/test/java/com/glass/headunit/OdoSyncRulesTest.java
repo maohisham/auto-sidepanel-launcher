@@ -64,4 +64,11 @@ public class OdoSyncRulesTest {
         assertEquals(10.0, s.gpsKmSince, 1e-9);
         assertEquals(1.0, s.factor, 1e-9);   // nothing to learn from
     }
+    @Test public void anotherCarsNumberIsFarOff() {
+        assertTrue(OdoSyncRules.farFromEstimate(14_917, 124_630));    // the Tiggo unit meeting the Myvi's number
+        assertTrue(OdoSyncRules.farFromEstimate(124_630, 14_917));    // and the other way round
+        assertFalse(OdoSyncRules.farFromEstimate(14_917, 15_300));    // a normal correction
+        assertFalse(OdoSyncRules.farFromEstimate(124_630, 129_000));  // 5% of a big odometer is allowed
+        assertTrue(OdoSyncRules.farFromEstimate(14_917, 16_100));
+    }
 }

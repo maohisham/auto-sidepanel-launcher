@@ -941,8 +941,13 @@ final class SettingsPages {
             s.setHaToken(token.getText().toString());
             s.setOdoEntity(entity.getText().toString());
             result.setText("Syncing…");
-            OdoSync.now(a, result::setText);
+            OdoSync.now(a, false, result::setText);
         }));
+        f.addView(w.bigButton("Take Home Assistant's number", () -> {
+            result.setText("Syncing…");
+            OdoSync.now(a, true, result::setText);
+        }));
+        f.addView(w.note("Each car needs its own helper. A number far from the unit's estimate is held back, in case it's the other car's; this button takes it anyway."));
         f.addView(result);
     }
 

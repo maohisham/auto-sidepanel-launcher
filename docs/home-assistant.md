@@ -464,8 +464,12 @@ All of these go only to the address you enter on the unit, and only while **Send
 
 Set the car's real odometer from your phone, and see the unit's estimate in Home Assistant.
 
-1. In Home Assistant, **Settings → Devices & services → Helpers → Create helper → Number**. Name it for example `Car odometer` (so the id is `input_number.car_odometer`), minimum 0, maximum 999999, step 1, display mode box.
-2. Create a long-lived access token: your profile → **Security** → **Long-lived access tokens**. It can do anything your account can, so it stays only on the unit; revoke it there if the unit is lost.
-3. On the unit: Settings → **Home Assistant** → **Odometer sync (both ways)**. Paste the token, the helper's id, press **Save and sync now**, and turn the switch on.
+**Each car needs its own helper.** Two cars sharing one helper would take each other's number as a real reading. By default a unit uses `input_number.<car name>_odometer`, where the car name is the one under Settings → Home Assistant → Car name (for example `input_number.tiggo_8_pro_black_odometer` and `input_number.myvi_odometer`), so if you name the helpers like that nothing needs typing on the unit.
+
+1. In Home Assistant, **Settings → Devices & services → Helpers → Create helper → Number**, once per car. Minimum 0, maximum 999999, step 1, unit km, display mode box. The entity id comes from the name: name it `<car name> odometer`.
+2. Create a long-lived access token: your profile → **Security** → **Long-lived access tokens**. It can do anything your account can, so it stays only on the unit; revoke it there if a unit is lost. The same token can be pasted into both units, or make one each.
+3. On each unit: Settings → **Home Assistant** → **Odometer sync (both ways)**. Paste the token, check the helper's id is that car's own, press **Save and sync now**, and turn the switch on.
 
 The unit reads the helper after each drive, every 10 minutes while parked, and when you save a reading. A number you set in Home Assistant counts as one real reading (the km driven since you set it are kept). Otherwise the unit writes its own estimate to the helper. Nothing is synced while a drive is under way.
+
+A number more than 5% (at least 1,000 km) away from the unit's own estimate is held back, and the unit writes nothing back, because it is most likely the other car's helper or a typo. If it is a genuine big correction, press **Take Home Assistant's number**.

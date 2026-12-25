@@ -30,20 +30,20 @@ final class OdoSync {
         if (!Settings.of(app).odoSyncOn()) return;
         WORKER.execute(() -> {
             if (delayMs > 0) { try { Thread.sleep(delayMs); } catch (InterruptedException e) { return; } }
-            run(app);
+            run(app, false);
         });
     }
 
     /** The "Sync now" button: syncs and says what happened. */
-    static void now(Context c, java.util.function.Consumer<String> result) {
+    static void now(Context c, boolean acceptFarOff, java.util.function.Consumer<String> result) {
         final Context app = c.getApplicationContext();
         WORKER.execute(() -> {
-            String msg = run(app);
+            String msg = run(app, acceptFarOff);
             new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> result.accept(msg));
         });
     }
 
-    private static synchronized String run(Context c) {
+    private static synchronized String run(Context c, boolean acceptFarOff) {
         Settings s = Settings.of(c);
         String base = HaRules.baseOf(s.haUrl()), entity = s.odoEntity(), token = s.haToken();
         String note;
@@ -51,12 +51,12 @@ final class OdoSync {
         else if (token.isEmpty()) note = "Paste the access token first.";
         else if (!OdoSyncRules.validEntity(entity)) note = "The helper name must look like input_number.car_odometer.";
         else if (DriveTrip.trip().isTripActive()) note = "Waiting for the drive to end.";
-        else note = sync(c, s, base, entity, token);
+        else note = sync(c, s, base, entity, token, acceptFarOff);
         s.setOdoSyncNote(note);
         return note;
     }
 
-    private static String sync(Context c, Settings s, String base, String entity, String token) {
+    private static String sync(Context c, Settings s, String base, String entity, String token, boolean acceptFarOff) {
         String[] got = request("GET", base + "/api/states/" + entity, token, null);
         if (got[0].equals("-1")) return "Couldn't reach Home Assistant.";
         if (got[0].equals("401") || got[0].equals("403")) return "Home Assistant refused the token.";
@@ -67,6 +67,13 @@ final class OdoSync {
         long now = System.currentTimeMillis();
         String took = "";
         if (OdoSyncRules.setThere(r, m)) {
+            int mine = Mileage.odometer(m);
+            if (m.enteredAt > 0 && !acceptFarOff && OdoSyncRules.farFromEstimate(mine, r.km)) {
+                // not applied, and nothing written back: it may be another car's helper, and writing would overwrite it
+                Spike.log("odo sync: held back " + r.km + " km from Home Assistant, far from this unit's " + mine);
+                return "Held back: Home Assistant says " + String.format(java.util.Locale.US, "%,d", r.km) + " km but this unit thinks "
+                        + String.format(java.util.Locale.US, "%,d", mine) + " km. Check the helper is this car's own. If it is right, press \"Take Home Assistant's number\".";
+            }
             if (m.enteredAt > 0) Mileage.enterReadingAt(m, r.km, now, OdoSyncRules.kmSince(DriveLog.all(c), r.changedAt));
             else Mileage.enterOdometer(m, r.km, now);
             m.syncKm = r.km;

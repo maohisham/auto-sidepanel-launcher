@@ -37,6 +37,14 @@ final class OdoSyncRules {
     static boolean setThere(Reading r, Mileage.State s) { return r != null && r.km != s.syncKm; }
 
     /** GPS km of the drives that began after the reading was set. */
+    /**
+     * A number set in Home Assistant that is far from this car's own estimate: most likely the other car's helper, or a
+     * typo. Held back until the user accepts it. A first reading (no estimate yet) is never held back.
+     */
+    static boolean farFromEstimate(int estimateKm, int haKm) {
+        return Math.abs(haKm - estimateKm) > Math.max(1000, estimateKm / 20);
+    }
+
     static double kmSince(List<DriveStats.Drive> drives, long changedAt) {
         if (changedAt <= 0) return 0;
         double km = 0;
