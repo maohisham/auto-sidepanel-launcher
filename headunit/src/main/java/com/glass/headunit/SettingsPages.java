@@ -801,6 +801,7 @@ final class SettingsPages {
             a.mileageSaved = true;
             Spike.log("mileage: saved, odometer ≈ " + Mileage.odometer(x) + " km");
             CarStatus.send(a);
+            OdoSync.kick(a);
             a.rebuildBody();
         }));
         f.addView(saved);
@@ -815,6 +816,7 @@ final class SettingsPages {
             a.mileageSaved = true;
             Spike.log("mileage: service done, next suggested at " + x.nextServiceKm + " km or " + x.nextServiceDate);
             CarStatus.send(a);
+            OdoSync.kick(a);
             a.rebuildBody();
         }));
     }
@@ -900,6 +902,8 @@ final class SettingsPages {
             carNote.setText("Sent as \"" + s.haCarName() + "\". Use a different name for each car.");
         }));
 
+        odometerSync(box);
+
         box.addView(w.switchRow("Send what's playing", "The song and the player, when the song changes", s.haNowPlaying(), s::setHaNowPlaying));
 
         final TextView testNote = w.note("");
@@ -917,6 +921,34 @@ final class SettingsPages {
         };
         h.postDelayed(refresh, 1000);
         box.addView(w.note("Only sent to this address, and only while this is on. Saved on the unit first, and sent when there's a signal."));
+    }
+
+    /** Two-way odometer sync with a Home Assistant number helper. */
+    private void odometerSync(LinearLayout box) {
+        LinearLayout f = fold(box, "odoSync", "Odometer sync (both ways)", false);
+        f.addView(w.switchRow("Keep the odometer in step", "Set it in Home Assistant from your phone and the unit takes it; the unit's own estimate is written back",
+                s.odoSyncOn(), on -> { s.setOdoSyncOn(on); if (on) OdoSync.kick(a); Spike.log("odo sync: " + (on ? "on" : "off")); }));
+        f.addView(w.title("Access token"));
+        final EditText token = field(s.haToken(), "long-lived access token", android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        f.addView(token);
+        f.addView(w.note("Created in Home Assistant under your profile, Security, Long-lived access tokens. It is kept on this unit and only sent to your Home Assistant address. Revoke it there if the unit is lost."));
+        f.addView(w.title("Number helper"));
+        final EditText entity = field(s.odoEntity(), "input_number.car_odometer", android.text.InputType.TYPE_CLASS_TEXT);
+        f.addView(entity);
+        f.addView(w.note("An input_number helper (min 0, max 999999, step 1) that you create in Home Assistant."));
+        final TextView result = w.note(s.odoSyncNote());
+        f.addView(w.bigButton("Save and sync now", () -> {
+            s.setHaToken(token.getText().toString());
+            s.setOdoEntity(entity.getText().toString());
+            result.setText("Syncing…");
+            OdoSync.now(a, false, result::setText);
+        }));
+        f.addView(w.bigButton("Take Home Assistant's number", () -> {
+            result.setText("Syncing…");
+            OdoSync.now(a, true, result::setText);
+        }));
+        f.addView(w.note("Each car needs its own helper. A number far from the unit's estimate is held back, in case it's the other car's; this button takes it anyway."));
+        f.addView(result);
     }
 
     private EditText field(String value, String hint, int type) {

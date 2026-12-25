@@ -44,6 +44,7 @@ final class DriveEvents {
     static void ended(Context c, DriveSession.Event e, DriveStats.Drive d) {
         Settings s = Settings.of(c);
         if (d != null) CarStatus.afterDrive(c, d);
+        OdoSync.kick(c, 5_000L);
         if (!s.haOn()) return;
         double[] price = s.fuelPrices();
         HaSender.get(c).enqueue(HaMessage.stopped(s.haCarName(), e.time, e.lat, e.lon, d == null ? new DriveStats.Drive() : d, price[0], price[1]));

@@ -118,6 +118,7 @@ public class DriveRecorder extends Service {
     private void sendUnitStatus(long now) {
         lastStatusAt = now;
         Settings s = Settings.of(this);
+        if (!session.driving()) OdoSync.kick(this);
         if (!s.haOn()) return;
         try {
             android.content.pm.PackageInfo p = getPackageManager().getPackageInfo(getPackageName(), 0);
