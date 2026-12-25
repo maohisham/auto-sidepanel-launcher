@@ -1,0 +1,45 @@
+# Builds the throwaway YTM test app from the ytm-test branch and puts the APK in a pre-release.
+# The launcher's updater reads releases/latest, which skips pre-releases, so units are never offered this app.
+name: YTM test app
+
+on:
+  push:
+    branches: [ytm-test]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ytm-test
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Keep one debug key, so a newer test build installs over the last one
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: ytm-test-debug-key
+      - name: Build
+        working-directory: ytm-test
+        run: ./gradlew --no-daemon :app:assembleDebug
+      - name: Publish as a pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cp ytm-test/app/build/outputs/apk/debug/app-debug.apk "YTM-test-$GITHUB_RUN_NUMBER.apk"
+          ls -l "YTM-test-$GITHUB_RUN_NUMBER.apk"
+          gh release create "ytm-test-$GITHUB_RUN_NUMBER" "YTM-test-$GITHUB_RUN_NUMBER.apk" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "YTM test app $GITHUB_RUN_NUMBER (not the launcher)" \
+            --notes "Throwaway test app, separate from Auto Panel Launcher. Use a spare Google account. GPL-3.0; the source is the ytm-test folder at this tag."
