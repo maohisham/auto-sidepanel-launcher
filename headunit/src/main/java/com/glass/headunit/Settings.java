@@ -130,6 +130,9 @@ final class Settings {
     void setQuranTajwid(boolean v) { sp.edit().putBoolean("quranTajwid", v).apply(); }
 
     /** How large the Quran's ayah text is, 0 to 6 (the Arabic and the Malay together); 2 is the normal size. */
+    int quranRepeat() { return QuranRepeat.clean(sp.getInt("quranRepeat", QuranRepeat.OFF)); }
+    void setQuranRepeat(int v) { sp.edit().putInt("quranRepeat", QuranRepeat.clean(v)).apply(); }
+
     float quranSpeed() { return QuranSpeed.clean(sp.getFloat("quranSpeed", 1f)); }
     void setQuranSpeed(float v) { sp.edit().putFloat("quranSpeed", QuranSpeed.clean(v)).apply(); }
 

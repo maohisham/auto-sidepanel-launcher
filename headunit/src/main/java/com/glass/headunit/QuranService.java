@@ -11,6 +11,7 @@ import android.content.pm.ServiceInfo;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.support.v4.media.MediaMetadataCompat;
 import android.support.v4.media.session.MediaSessionCompat;
 import android.support.v4.media.session.PlaybackStateCompat;
@@ -34,7 +35,7 @@ import java.util.List;
  */
 public class QuranService extends Service {
 
-    static final String ACTION_PLAY = "com.glass.headunit.QURAN_PLAY", ACTION_RESUME = "com.glass.headunit.QURAN_RESUME", ACTION_STOP = "com.glass.headunit.QURAN_STOP", ACTION_SPEED = "com.glass.headunit.QURAN_SPEED";
+    static final String ACTION_PLAY = "com.glass.headunit.QURAN_PLAY", ACTION_RESUME = "com.glass.headunit.QURAN_RESUME", ACTION_STOP = "com.glass.headunit.QURAN_STOP", ACTION_SPEED = "com.glass.headunit.QURAN_SPEED", ACTION_REPEAT = "com.glass.headunit.QURAN_REPEAT";
     static final String EXTRA_SURAHS = "surahs";
     private static final String CHANNEL = "quran";
     private static final int NOTIFICATION_ID = 4205;
@@ -60,6 +61,12 @@ public class QuranService extends Service {
         Settings.of(ctx).setQuranSpeed(speed);
         QuranState.setSpeed(Settings.of(ctx).quranSpeed());
         if (QuranState.active()) start(ctx, new Intent(ctx, QuranService.class).setAction(ACTION_SPEED));
+    }
+
+    /** Sets the repeat mode (see QuranRepeat) and remembers it. */
+    static void setRepeat(Context ctx, int mode) {
+        Settings.of(ctx).setQuranRepeat(mode);
+        if (QuranState.active()) start(ctx, new Intent(ctx, QuranService.class).setAction(ACTION_REPEAT));
     }
 
     static void stop(Context ctx) { ctx.getApplicationContext().stopService(new Intent(ctx, QuranService.class)); }
@@ -103,6 +110,7 @@ public class QuranService extends Service {
                 .setWakeMode(C.WAKE_MODE_NETWORK)
                 .build();
         applySpeed();
+        applyRepeat();
         player.addListener(new Player.Listener() {
             @Override public void onPlaybackStateChanged(int state) {
                 if (state == Player.STATE_READY) {
@@ -119,7 +127,7 @@ public class QuranService extends Service {
                 publishState();
             }
             @Override public void onIsPlayingChanged(boolean playing) { publishState(); }
-            @Override public void onMediaItemTransition(MediaItem item, int reason) { saveResume(); publishMeta(); publishState(); }
+            @Override public void onMediaItemTransition(MediaItem item, int reason) { saveResume(); publishMeta(); publishState(); if (Settings.of(QuranService.this).quranRepeat() == QuranRepeat.AYAH) loadAyahStarts(); }
             @Override public void onPositionDiscontinuity(Player.PositionInfo o, Player.PositionInfo n, int reason) { publishState(); }
             @Override public void onPlayerError(PlaybackException e) {
                 Spike.log("quran: error " + e.getErrorCodeName() + " on " + title() + " (" + e.getCause() + ")");
@@ -149,11 +157,58 @@ public class QuranService extends Service {
         publishState();   // the panel moves its bar and lights the ayahs at the new rate
     }
 
+    // ---- repeat: surah and the whole list are the player's own; an ayah is looped by jumping back to its start ----
+
+    private static final long LOOP_LEAD_MS = 250, LOOP_TICK_MS = 150, LOOP_COOLDOWN_MS = 700;
+    private long[] ayahStarts = new long[0];
+    private int ayahStartsFor;
+    private long lastLoopAt;
+    private final Runnable ayahTick = new Runnable() {
+        @Override public void run() {
+            if (player == null || Settings.of(QuranService.this).quranRepeat() != QuranRepeat.AYAH) return;
+            if (player.isPlaying() && ayahStartsFor == currentSurah()) {
+                long target = QuranRepeat.loopTo(ayahStarts, player.getDuration() == C.TIME_UNSET ? 0 : player.getDuration(), player.getCurrentPosition(), LOOP_LEAD_MS);
+                long now = SystemClock.elapsedRealtime();
+                if (target >= 0 && now - lastLoopAt > LOOP_COOLDOWN_MS) {
+                    lastLoopAt = now;
+                    player.seekTo(target);
+                    publishState();
+                }
+            }
+            h.postDelayed(this, LOOP_TICK_MS);
+        }
+    };
+
+    private void applyRepeat() {
+        int mode = Settings.of(this).quranRepeat();
+        player.setRepeatMode(mode == QuranRepeat.SURAH ? Player.REPEAT_MODE_ONE : mode == QuranRepeat.LIST ? Player.REPEAT_MODE_ALL : Player.REPEAT_MODE_OFF);
+        h.removeCallbacks(ayahTick);
+        if (mode == QuranRepeat.AYAH) loadAyahStarts();
+        Spike.log("quran: " + QuranRepeat.label(mode));
+    }
+
+    /** Gets the ayah times of the surah now playing (off the main thread), then starts watching for the end of each ayah. */
+    private void loadAyahStarts() {
+        final int n = currentSurah();
+        final Context appCtx = getApplicationContext();
+        new Thread(() -> {
+            final long[] s = QuranText.starts(appCtx, n);
+            h.post(() -> {
+                ayahStarts = s;
+                ayahStartsFor = n;
+                h.removeCallbacks(ayahTick);
+                if (s.length == 0) Spike.log("quran: no ayah times for surah " + n + ", repeat ayah has nothing to loop");
+                else if (Settings.of(this).quranRepeat() == QuranRepeat.AYAH) h.post(ayahTick);
+            });
+        }, "quran-repeat").start();
+    }
+
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         startForegroundNow();   // always, at once
         String action = intent == null ? null : intent.getAction();
         if (ACTION_STOP.equals(action)) { stopSelf(); return START_NOT_STICKY; }
         if (ACTION_SPEED.equals(action)) { applySpeed(); return START_NOT_STICKY; }
+        if (ACTION_REPEAT.equals(action)) { applyRepeat(); return START_NOT_STICKY; }
         RadioService.stop(this);   // one built-in player at a time
         Settings s = Settings.of(this);
         s.setQuranLast(true);

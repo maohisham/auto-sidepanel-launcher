@@ -108,6 +108,19 @@ final class QuranText {
         } catch (Exception e) { return new long[0]; }
     }
 
+    /** The start of each ayah of surah n in ms, from the unit's copy (fetched when missing); empty when there are none. */
+    static long[] starts(Context ctx, int n) {
+        if (n < 1 || n > 114) return new long[0];
+        File time = new File(dir(ctx), "t" + three(n) + ".json");
+        String ti = read(time);
+        if (ti == null) {
+            ti = fetch("https://mp3quran.net/api/v3/ayat_timing?surah=" + n + "&read=" + READ_ID);
+            if (ti == null || parseStarts(ti).length == 0) return new long[0];
+            write(time, ti);
+        }
+        return parseStarts(ti);
+    }
+
     /** The lyrics for one surah, or null when the ayahs and the times do not match one for one. */
     static Lyrics lyrics(List<String[]> ayahs, long[] starts) {
         if (ayahs == null || starts == null || ayahs.isEmpty() || ayahs.size() != starts.length) return null;

@@ -661,6 +661,7 @@ final class PanelView extends LinearLayout {
     private java.util.function.Consumer<Pin> onPlayPin;
     private android.animation.ObjectAnimator livePulse;
     private LinearLayout chipRow;
+    private TextView repeatBtn2;   // Quran repeat: off, ayah, surah, all (the whole list)
     private TextView speedBtn;   // Quran playback speed: tap steps 0.5x, 0.75x, 1x, 1.25x, 1.5x, 2x, hold goes back to 1x
     private TextView[] sizeButtons;   // Arabic smaller and larger, Malay smaller and larger: in the player card's top row, for the Quran
     private int shownQuranStep = -1;
@@ -955,7 +956,21 @@ final class PanelView extends LinearLayout {
             bindQuranSpeed();
             return true;
         });
+        repeatBtn2 = text(13, true, fg);
+        repeatBtn2.setGravity(Gravity.CENTER);
+        repeatBtn2.setPadding(dp(10), dp(6), dp(10), dp(6));
+        repeatBtn2.setBackground(Cards.raised(getContext(), dark));
+        repeatBtn2.setClickable(true);
+        repeatBtn2.setVisibility(GONE);
+        repeatBtn2.setOnClickListener(v -> {
+            if (!gate.tapAllowed()) return;
+            QuranService.setRepeat(getContext(), QuranRepeat.next(Settings.of(getContext()).quranRepeat()));
+            bindQuranRepeat();
+        });
+        LayoutParams rpl = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+        rpl.leftMargin = dp(6);
         mediaRow.addView(speedBtn);
+        mediaRow.addView(repeatBtn2, rpl);
         mediaRow.addView(shuffleBtn);
         mediaRow.addView(new View(getContext()), new LayoutParams(0, 1, 1f));
         mediaRow.addView(prevBtn);
@@ -1435,6 +1450,14 @@ final class PanelView extends LinearLayout {
     /** True while the Quran is what the card shows. */
     private boolean quranCard() { return now != null && now.pkg != null && Proxy.OWN.equals(now.pkg) && QuranState.active(); }
 
+    /** The repeat button's text: "Repeat off", "Repeat ayah", "Repeat surah" or "Repeat all", in the accent colour when on. */
+    private void bindQuranRepeat() {
+        int m = Settings.of(getContext()).quranRepeat();
+        repeatBtn2.setText(QuranRepeat.label(m));
+        repeatBtn2.setContentDescription(QuranRepeat.label(m) + ". Tap to change");
+        repeatBtn2.setTextColor(m == QuranRepeat.OFF ? PanelStyle.fg(dark) : PanelStyle.accent(dark));
+    }
+
     /** The speed button's text: the speed now, in the accent colour when it is not normal. */
     private void bindQuranSpeed() {
         float v = Settings.of(getContext()).quranSpeed();
@@ -1473,7 +1496,8 @@ final class PanelView extends LinearLayout {
         boolean own = radio && Proxy.OWN.equals(now.pkg);
         boolean quran = !radio && quranCard(), wide = quran && quranWide();
         speedBtn.setVisibility(quran ? VISIBLE : GONE);
-        if (quran) bindQuranSpeed();
+        repeatBtn2.setVisibility(quran ? VISIBLE : GONE);
+        if (quran) { bindQuranSpeed(); bindQuranRepeat(); }
         // the Quran card: small buttons (the short-panel sizes), and the bar and the buttons share a row when there is width
         prevBtn.setSizeDp(iconDp(PanelFit.buttonDp(shortPanel || quran) + (quran ? 0 : 4)));
         nextBtn.setSizeDp(iconDp(PanelFit.buttonDp(shortPanel || quran) + (quran ? 0 : 4)));
@@ -1494,7 +1518,7 @@ final class PanelView extends LinearLayout {
             return;
         }
         if (wide) {
-            LayoutParams wp = new LayoutParams(dp(250), LayoutParams.WRAP_CONTENT);
+            LayoutParams wp = new LayoutParams(dp(360), LayoutParams.WRAP_CONTENT);
             wp.leftMargin = dp(12);
             want.addView(mediaRow, wp);
             return;
