@@ -10,7 +10,10 @@ final class CarStatus {
     private CarStatus() { }
 
     static Mileage.Status status(Context c) {
-        return Mileage.status(Settings.of(c).mileageState(), DriveLog.all(c), System.currentTimeMillis(), TimeZone.getDefault());
+        long now = System.currentTimeMillis();
+        EcoScore trip = DriveTrip.trip();   // the drive under way counts too, not only after it ends
+        double live = trip.isTripActive() ? trip.calculate(now).distanceKm : 0;
+        return Mileage.status(Settings.of(c).mileageState(), DriveLog.all(c), now, TimeZone.getDefault(), live);
     }
 
     /** A drive ended: its distance goes into the odometer estimate (once an odometer reading was entered). */

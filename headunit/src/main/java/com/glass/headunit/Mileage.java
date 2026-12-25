@@ -16,7 +16,10 @@ import java.util.TimeZone;
  */
 final class Mileage {
 
-    static final double MIN_KM_FOR_FACTOR = 300, FACTOR_MIN = 0.9, FACTOR_MAX = 1.1;
+    /** A reading teaches the factor after this much GPS distance; a pair whose ratio is outside the limits is a typo and is ignored. */
+    static final double MIN_KM_FOR_FACTOR = 30, FACTOR_MIN = 0.9, FACTOR_MAX = 1.1;
+    /** The weight (GPS km) given to a factor learned before readings were pooled. */
+    static final double LEGACY_FACTOR_KM = 300;
     static final int SOON_KM = 500, SOON_DAYS = 14, ROAD_TAX_SOON_DAYS = 30;
     static final int SERVICE_EVERY_KM = 10_000, SERVICE_EVERY_MONTHS = 6;
     private static final long DAY_MS = 86_400_000L;
@@ -27,6 +30,7 @@ final class Mileage {
         long enteredAt;
         double gpsKmSince;
         double factor = 1.0;
+        double calOdoKm, calGpsKm;   // every accepted pair of readings added up: factor = calOdoKm / calGpsKm
         String lastServiceDate;
         int lastServiceKm = -1;
         String nextServiceDate;
@@ -38,6 +42,7 @@ final class Mileage {
             JSONObject o = new JSONObject();
             try {
                 o.put("enteredKm", enteredKm).put("enteredAt", enteredAt).put("gpsKmSince", gpsKmSince).put("factor", factor)
+                        .put("calOdoKm", calOdoKm).put("calGpsKm", calGpsKm)
                         .put("lastServiceKm", lastServiceKm).put("nextServiceKm", nextServiceKm).put("sentLevels", sentLevels);
                 if (lastServiceDate != null) o.put("lastServiceDate", lastServiceDate);
                 if (nextServiceDate != null) o.put("nextServiceDate", nextServiceDate);
@@ -54,6 +59,8 @@ final class Mileage {
                 st.enteredKm = o.optInt("enteredKm"); st.enteredAt = o.optLong("enteredAt"); st.gpsKmSince = o.optDouble("gpsKmSince", 0);
                 st.factor = o.optDouble("factor", 1.0); st.lastServiceKm = o.optInt("lastServiceKm", -1); st.nextServiceKm = o.optInt("nextServiceKm", -1);
                 st.sentLevels = o.optString("sentLevels", "");
+                st.calOdoKm = o.optDouble("calOdoKm", 0); st.calGpsKm = o.optDouble("calGpsKm", 0);
+                if (st.calGpsKm <= 0 && st.factor != 1.0) { st.calGpsKm = LEGACY_FACTOR_KM; st.calOdoKm = LEGACY_FACTOR_KM * st.factor; }
                 st.lastServiceDate = o.has("lastServiceDate") ? o.getString("lastServiceDate") : null;
                 st.nextServiceDate = o.has("nextServiceDate") ? o.getString("nextServiceDate") : null;
                 st.roadTaxDate = o.has("roadTaxDate") ? o.getString("roadTaxDate") : null;
@@ -72,13 +79,23 @@ final class Mileage {
 
     private Mileage() { }
 
-    static int odometer(State s) { return (int) Math.round(s.enteredKm + s.gpsKmSince * s.factor); }
+    static int odometer(State s) { return odometer(s, 0); }
 
-    /** A reading from the car: after enough GPS distance, it also teaches the factor between GPS and odometer. */
+    /** With the drive still under way: its GPS km so far are not in the state until the drive ends. */
+    static int odometer(State s, double liveGpsKm) { return (int) Math.round(s.enteredKm + (s.gpsKmSince + Math.max(0, liveGpsKm)) * s.factor); }
+
+    /**
+     * A reading from the car. Each reading with enough GPS distance since the one before adds a pair (odometer km,
+     * GPS km) to a running total, and the factor is the total ratio, so long stretches count for more than short ones
+     * and no one reading can swing it. A pair that is far off (a typo) is left out.
+     */
     static void enterOdometer(State s, int km, long now) {
         if (s.enteredAt > 0 && s.gpsKmSince >= MIN_KM_FOR_FACTOR) {
-            double f = (km - s.enteredKm) / s.gpsKmSince;
-            s.factor = Math.max(FACTOR_MIN, Math.min(FACTOR_MAX, f));
+            double odo = km - s.enteredKm, f = odo / s.gpsKmSince;
+            if (f >= FACTOR_MIN && f <= FACTOR_MAX) {
+                s.calOdoKm += odo; s.calGpsKm += s.gpsKmSince;
+                s.factor = s.calOdoKm / s.calGpsKm;
+            }
         }
         s.enteredKm = km;
         s.enteredAt = now;
@@ -110,10 +127,12 @@ final class Mileage {
 
     private static LocalDate date(String s) { try { return s == null ? null : LocalDate.parse(s); } catch (Exception e) { return null; } }
 
-    static Status status(State s, List<DriveStats.Drive> drives, long now, TimeZone tz) {
+    static Status status(State s, List<DriveStats.Drive> drives, long now, TimeZone tz) { return status(s, drives, now, tz, 0); }
+
+    static Status status(State s, List<DriveStats.Drive> drives, long now, TimeZone tz, double liveGpsKm) {
         Status st = new Status();
         LocalDate today = today(now, tz);
-        st.odometerKm = odometer(s);
+        st.odometerKm = odometer(s, s.enteredAt > 0 ? liveGpsKm : 0);
         st.lastServiceDate = s.lastServiceDate; st.lastServiceKm = s.lastServiceKm;
         st.nextServiceDate = s.nextServiceDate; st.nextServiceKm = s.nextServiceKm; st.roadTaxDate = s.roadTaxDate;
         if (s.nextServiceKm >= 0) st.kmLeft = s.nextServiceKm - st.odometerKm;

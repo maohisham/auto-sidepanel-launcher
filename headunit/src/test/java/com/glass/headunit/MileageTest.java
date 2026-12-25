@@ -22,9 +22,31 @@ public class MileageTest {
     private static Mileage.State base() { Mileage.State s = new Mileage.State(); Mileage.enterOdometer(s, 80_000, NOW - 40 * DAY); return s; }
 
     @Test public void odometerAddsGpsDistance() { Mileage.State s = base(); Mileage.addDrive(s, 1000); assertEquals(81_000, Mileage.odometer(s)); }
-    @Test public void factorNeedsThreeHundredKm() { Mileage.State s = base(); Mileage.addDrive(s, 200); Mileage.enterOdometer(s, 80_250, NOW); assertEquals(1.0, s.factor, 1e-9); assertEquals(80_250, Mileage.odometer(s)); }
+    @Test public void tooShortAStretchTeachesNothing() { Mileage.State s = base(); Mileage.addDrive(s, 20); Mileage.enterOdometer(s, 80_025, NOW); assertEquals(1.0, s.factor, 1e-9); assertEquals(80_025, Mileage.odometer(s)); }
     @Test public void factorLearnsTheDifference() { Mileage.State s = base(); Mileage.addDrive(s, 1000); Mileage.enterOdometer(s, 81_020, NOW); assertEquals(1.02, s.factor, 1e-9); Mileage.addDrive(s, 100); assertEquals(81_122, Mileage.odometer(s)); }
-    @Test public void aTypoIsClamped() { Mileage.State s = base(); Mileage.addDrive(s, 1000); Mileage.enterOdometer(s, 89_500, NOW); assertEquals(1.1, s.factor, 1e-9); }
+    @Test public void aShortStretchNowTeaches() { Mileage.State s = base(); Mileage.addDrive(s, 100); Mileage.enterOdometer(s, 80_103, NOW); assertEquals(1.03, s.factor, 1e-9); }
+    @Test public void readingsArePooledByDistance() {
+        Mileage.State s = base();
+        Mileage.addDrive(s, 1000); Mileage.enterOdometer(s, 81_030, NOW);   // 1.03 over 1000 km
+        Mileage.addDrive(s, 100); Mileage.enterOdometer(s, 81_140, NOW);    // 1.10 over 100 km: counts for little
+        assertEquals(1140.0 / 1100.0, s.factor, 1e-9);
+    }
+    @Test public void aTypoIsLeftOut() {
+        Mileage.State s = base();
+        Mileage.addDrive(s, 1000); Mileage.enterOdometer(s, 81_020, NOW);
+        Mileage.addDrive(s, 1000); Mileage.enterOdometer(s, 89_500, NOW);   // way off: the reading is taken, the factor is not touched
+        assertEquals(1.02, s.factor, 1e-9); assertEquals(89_500, Mileage.odometer(s));
+    }
+    @Test public void theDriveUnderWayCounts() {
+        Mileage.State s = base(); Mileage.addDrive(s, 100);
+        assertEquals(80_112, Mileage.odometer(s, 12));
+        assertEquals(80_112, Mileage.status(s, drives(0, 0), NOW, KL, 12).odometerKm);
+    }
+    @Test public void anEarlierSingleFactorKeepsItsWeight() {
+        Mileage.State s = Mileage.State.fromJson("{\"enteredKm\":80000,\"enteredAt\":1,\"gpsKmSince\":0,\"factor\":1.04}");
+        Mileage.addDrive(s, 300); Mileage.enterOdometer(s, 80_300, NOW);   // 1.00 over 300 km next to 1.04 over 300 km
+        assertEquals(1.02, s.factor, 1e-9);
+    }
     @Test public void kmPerDayNeedsAWeek() { assertEquals(0, Mileage.kmPerDay(drives(5, 30), NOW), 1e-9); assertEquals(30, Mileage.kmPerDay(drives(30, 30), NOW), 1e-9); }
     @Test public void dueIsTheEarlierOfDateAndKm() {
         Mileage.State s = base(); s.nextServiceKm = 80_600; s.nextServiceDate = "2026-01-31";
