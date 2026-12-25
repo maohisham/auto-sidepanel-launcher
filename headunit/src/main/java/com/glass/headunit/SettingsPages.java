@@ -793,7 +793,9 @@ final class SettingsPages {
 
         f.addView(w.bigButton("Save mileage and service", () -> {
             Mileage.State x = s.mileageState();
-            if (!MileageDraft.apply(d, x, System.currentTimeMillis())) { saved.setText("Nothing to save."); return; }
+            long nowMs = System.currentTimeMillis();
+            double[] live = CarStatus.liveTrip(nowMs);
+            if (!MileageDraft.apply(d, x, nowMs, (long) live[0], live[1])) { saved.setText("Nothing to save."); return; }
             s.setMileageState(x);
             a.mileageDraft = null;
             a.mileageSaved = true;
@@ -805,7 +807,9 @@ final class SettingsPages {
 
         f.addView(w.bigButton("Service done today", () -> {
             Mileage.State x = s.mileageState();
-            MileageDraft.serviceDone(d, x, System.currentTimeMillis(), java.util.TimeZone.getDefault());
+            long nowMs = System.currentTimeMillis();
+            double[] live = CarStatus.liveTrip(nowMs);
+            MileageDraft.serviceDone(d, x, nowMs, java.util.TimeZone.getDefault(), (long) live[0], live[1]);
             s.setMileageState(x);
             a.mileageDraft = null;
             a.mileageSaved = true;

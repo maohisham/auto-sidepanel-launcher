@@ -30,6 +30,8 @@ final class Mileage {
         long enteredAt;
         double gpsKmSince;
         double factor = 1.0;
+        double skipKm;         // GPS km of the drive under way that a reading already covered (typed during the drive)
+        long skipTripStart;    // which drive that was (its start), 0 for none
         double calOdoKm, calGpsKm;   // every accepted pair of readings added up: factor = calOdoKm / calGpsKm
         String lastServiceDate;
         int lastServiceKm = -1;
@@ -42,7 +44,7 @@ final class Mileage {
             JSONObject o = new JSONObject();
             try {
                 o.put("enteredKm", enteredKm).put("enteredAt", enteredAt).put("gpsKmSince", gpsKmSince).put("factor", factor)
-                        .put("calOdoKm", calOdoKm).put("calGpsKm", calGpsKm)
+                        .put("skipKm", skipKm).put("skipTripStart", skipTripStart).put("calOdoKm", calOdoKm).put("calGpsKm", calGpsKm)
                         .put("lastServiceKm", lastServiceKm).put("nextServiceKm", nextServiceKm).put("sentLevels", sentLevels);
                 if (lastServiceDate != null) o.put("lastServiceDate", lastServiceDate);
                 if (nextServiceDate != null) o.put("nextServiceDate", nextServiceDate);
@@ -59,6 +61,7 @@ final class Mileage {
                 st.enteredKm = o.optInt("enteredKm"); st.enteredAt = o.optLong("enteredAt"); st.gpsKmSince = o.optDouble("gpsKmSince", 0);
                 st.factor = o.optDouble("factor", 1.0); st.lastServiceKm = o.optInt("lastServiceKm", -1); st.nextServiceKm = o.optInt("nextServiceKm", -1);
                 st.sentLevels = o.optString("sentLevels", "");
+                st.skipKm = o.optDouble("skipKm", 0); st.skipTripStart = o.optLong("skipTripStart");
                 st.calOdoKm = o.optDouble("calOdoKm", 0); st.calGpsKm = o.optDouble("calGpsKm", 0);
                 if (st.calGpsKm <= 0 && st.factor != 1.0) { st.calGpsKm = LEGACY_FACTOR_KM; st.calOdoKm = LEGACY_FACTOR_KM * st.factor; }
                 st.lastServiceDate = o.has("lastServiceDate") ? o.getString("lastServiceDate") : null;
@@ -84,22 +87,42 @@ final class Mileage {
     /** With the drive still under way: its GPS km so far are not in the state until the drive ends. */
     static int odometer(State s, double liveGpsKm) { return (int) Math.round(s.enteredKm + (s.gpsKmSince + Math.max(0, liveGpsKm)) * s.factor); }
 
+    /** The km of the drive under way (start ms, km so far) that no reading has covered yet. */
+    static double liveNet(State s, long tripStart, double liveKm) {
+        double covered = tripStart != 0 && tripStart == s.skipTripStart ? s.skipKm : 0;
+        return Math.max(0, liveKm - covered);
+    }
+
+    static void enterOdometer(State s, int km, long now) { enterOdometer(s, km, now, 0, 0); }
+
     /**
      * A reading from the car. Each reading with enough GPS distance since the one before adds a pair (odometer km,
      * GPS km) to a running total, and the factor is the total ratio, so long stretches count for more than short ones
      * and no one reading can swing it. A pair that is far off (a typo) is left out.
+     * A reading typed while a drive is open already includes that drive so far: those km count in the pair, and are
+     * remembered (tripStart, liveKm) so that only the km after the reading are added when the drive ends.
      */
-    static void enterOdometer(State s, int km, long now) {
-        if (s.enteredAt > 0 && s.gpsKmSince >= MIN_KM_FOR_FACTOR) {
-            double odo = km - s.enteredKm, f = odo / s.gpsKmSince;
+    static void enterOdometer(State s, int km, long now, long tripStart, double liveKm) {
+        double since = s.gpsKmSince + liveNet(s, tripStart, liveKm);
+        if (s.enteredAt > 0 && since >= MIN_KM_FOR_FACTOR) {
+            double odo = km - s.enteredKm, f = odo / since;
             if (f >= FACTOR_MIN && f <= FACTOR_MAX) {
-                s.calOdoKm += odo; s.calGpsKm += s.gpsKmSince;
+                s.calOdoKm += odo; s.calGpsKm += since;
                 s.factor = s.calOdoKm / s.calGpsKm;
             }
         }
         s.enteredKm = km;
         s.enteredAt = now;
         s.gpsKmSince = 0;
+        s.skipKm = tripStart != 0 ? Math.max(0, liveKm) : 0;
+        s.skipTripStart = tripStart;
+    }
+
+    /** A drive ended with gpsKm in all; the part a reading already covered is not added again. */
+    static void addDrive(State s, long tripStart, double gpsKm) {
+        double covered = tripStart != 0 && tripStart == s.skipTripStart ? s.skipKm : 0;
+        s.skipKm = 0; s.skipTripStart = 0;
+        addDrive(s, gpsKm - covered);
     }
 
     static void addDrive(State s, double gpsKm) { if (gpsKm > 0) s.gpsKmSince += gpsKm; }

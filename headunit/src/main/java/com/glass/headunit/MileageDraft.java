@@ -52,10 +52,13 @@ final class MileageDraft {
     }
 
     /** Puts the draft into the state; true when anything changed. */
-    static boolean apply(MileageDraft d, Mileage.State s, long now) {
+    static boolean apply(MileageDraft d, Mileage.State s, long now) { return apply(d, s, now, 0, 0); }
+
+    /** tripStart and liveKm: the drive under way (see Mileage.enterOdometer), 0 when none. */
+    static boolean apply(MileageDraft d, Mileage.State s, long now, long tripStart, double liveKm) {
         if (!d.differs(s)) return false;
         Integer reading = d.newReading();
-        if (reading != null) Mileage.enterOdometer(s, reading, now);
+        if (reading != null) Mileage.enterOdometer(s, reading, now, tripStart, liveKm);
         s.lastServiceDate = d.lastServiceDate;
         s.lastServiceKm = kmOrUnset(d.lastServiceKmText);
         int nextKm = kmOrUnset(d.nextServiceKmText);
@@ -65,8 +68,10 @@ final class MileageDraft {
     }
 
     /** Service done today, after first saving what was typed (so a reading typed at the garage is the service km). */
-    static void serviceDone(MileageDraft d, Mileage.State s, long now, java.util.TimeZone tz) {
-        apply(d, s, now);
+    static void serviceDone(MileageDraft d, Mileage.State s, long now, java.util.TimeZone tz) { serviceDone(d, s, now, tz, 0, 0); }
+
+    static void serviceDone(MileageDraft d, Mileage.State s, long now, java.util.TimeZone tz, long tripStart, double liveKm) {
+        apply(d, s, now, tripStart, liveKm);
         Mileage.serviceDone(s, now, tz);
     }
 }
